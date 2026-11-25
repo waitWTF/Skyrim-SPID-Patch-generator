@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cross-platform domain library: no WPF, no Windows-only APIs at compile time. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>WearableDistributor</RootNamespace>
+    <AssemblyName>WearableDistributor.Core</AssemblyName>
+    <Product>Skyrim SPID Patch Generator</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Mutagen.Bethesda.Skyrim" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Built-in catalogs are embedded; the copies beside the app are editable overlays. -->
+    <EmbeddedResource Include="Translations\*.json" />
+    <Content Include="Translations\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SkyrimSPIDPatchGenerator" />
+    <InternalsVisibleTo Include="WearableDistributor.IntegrationChecks" />
+    <InternalsVisibleTo Include="WearableDistributor.UiPreview" />
+    <InternalsVisibleTo Include="WearableDistributor.Core.Tests" />
+    <InternalsVisibleTo Include="sspg" />
+  </ItemGroup>
+</Project>

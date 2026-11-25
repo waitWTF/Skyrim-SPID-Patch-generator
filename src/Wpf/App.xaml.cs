@@ -56,7 +56,7 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    internal static string? WriteDiagnostic(DiagnosticEvent eventId, Exception? exception = null, DiagnosticLevel level = DiagnosticLevel.Error) => SupportLog.Record(eventId, exception, level);
+    internal static string? WriteDiagnostic(DiagnosticEvent eventId, Exception? exception = null, DiagnosticLevel level = DiagnosticLevel.Error) => Diagnostics.Write(eventId, exception, level);
 
     private sealed class SafeBindingListener : TraceListener
     {

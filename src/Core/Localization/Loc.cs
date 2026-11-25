@@ -1,18 +1,16 @@
 using System.Globalization;
-using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Markup;
 
 namespace WearableDistributor;
 
 public sealed record LanguageOption(string Code, string Name);
 
-/// <summary>Local JSON text resources. Only explicit UI text calls are translated; patch data stays invariant.</summary>
+/// <summary>
+/// Local JSON text resources. Only explicit UI text calls are translated; patch data stays invariant.
+/// UI-framework neutral: WPF markup/converters live in the WPF project (LocUi, TrExtension).
+/// </summary>
 public static class Loc
 {
     private sealed class Catalog
@@ -28,7 +26,6 @@ public static class Loc
     public static string ActiveLanguage { get; private set; } = "en";
     public static string Preference { get; private set; } = "auto";
     public static CultureInfo Culture => CultureInfo.GetCultureInfo(ActiveLanguage);
-    public static IValueConverter ChoiceTextConverter => new ChoiceConverter();
     public static string TranslationDirectory => Path.Combine(AppContext.BaseDirectory, "Translations");
     public static IReadOnlyList<LanguageOption> Languages => new[] { new LanguageOption("auto", T("Automatic — Windows display language")) }
         .Concat(catalogs.Select(p => new LanguageOption(p.Key, p.Value.Name)).OrderBy(p => p.Name, StringComparer.CurrentCulture)).ToList();
@@ -112,13 +109,6 @@ public static class Loc
         catch (FormatException) { return message.ToString(CultureInfo.InvariantCulture); }
     }
 
-    public static DataTemplate ChoiceTemplate()
-    {
-        var text = new FrameworkElementFactory(typeof(TextBlock));
-        text.SetBinding(TextBlock.TextProperty, new Binding { Converter = new ChoiceConverter() });
-        return new DataTemplate { VisualTree = text };
-    }
-
     public static string AudienceLabel(string label) => string.Join(" · ", label.Split(" · ").Select(part =>
     {
         var count = Regex.Match(part, @"^(\d+) NPCs$");
@@ -128,12 +118,6 @@ public static class Loc
         if (part.StartsWith("Added by ", StringComparison.Ordinal)) return F($"Added by {part[9..]}");
         return T(part);
     }));
-
-    public sealed class ChoiceConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is string s ? T(s) : value;
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
-    }
 
     private static Dictionary<string, Catalog> LoadCatalogs()
     {
@@ -193,27 +177,4 @@ public static class Loc
         }
         catch (FormatException) { return source == translated || (!source.Contains('{') && !translated.Contains('{') && !translated.Contains('}')); }
     }
-}
-
-[MarkupExtensionReturnType(typeof(string))]
-public sealed class TrExtension : MarkupExtension
-{
-    public string Key { get; set; } = "";
-    public override object ProvideValue(IServiceProvider serviceProvider) => Loc.T(Key);
-}
-
-/// <summary>Allow longer translations to wrap without changing button Content or control-valued labels.</summary>
-public sealed class WrappingTextTemplateSelector : DataTemplateSelector
-{
-    private readonly DataTemplate textTemplate;
-    public WrappingTextTemplateSelector()
-    {
-        var text = new FrameworkElementFactory(typeof(TextBlock));
-        text.SetBinding(TextBlock.TextProperty, new Binding());
-        text.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
-        text.SetValue(TextBlock.TextAlignmentProperty, TextAlignment.Center);
-        text.SetValue(FrameworkElement.MaxWidthProperty, 240d);
-        textTemplate = new DataTemplate { VisualTree = text };
-    }
-    public override DataTemplate SelectTemplate(object item, DependencyObject container) => item is string ? textTemplate : base.SelectTemplate(item, container);
 }

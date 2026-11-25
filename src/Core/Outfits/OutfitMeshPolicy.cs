@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text.RegularExpressions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Archives;
@@ -21,13 +20,20 @@ public sealed class MeshAssetIndex
         CanConfirmMissing = canConfirmMissing;
     }
 
+    /// <summary>
+    /// Game-relative mesh key with forward slashes (<c>meshes/armor/x.nif</c>), the internal form on every OS.
+    /// Accepts either separator; rejects rooted, drive-qualified and traversal paths.
+    /// </summary>
     public static string? Normalize(string path)
     {
-        var value = (path ?? "").Trim().Replace('/', '\\');
-        if (value.StartsWith("meshes\\", StringComparison.OrdinalIgnoreCase)) value = value[7..];
-        if (value.Length == 0 || Path.IsPathRooted(value) || value.Contains(':') || value.Split('\\').Any(part => part is ".." or "." or "")) return null;
-        return "meshes\\" + value;
+        var value = FileSystem.ToInternal((path ?? "").Trim());
+        if (value.StartsWith("meshes/", StringComparison.OrdinalIgnoreCase)) value = value[7..];
+        if (value.Length == 0 || value.StartsWith('/') || Path.IsPathRooted(value) || value.Contains(':') || value.Split('/').Any(part => part is ".." or "." or "")) return null;
+        return "meshes/" + value;
     }
+
+    /// <summary>Windows-style spelling for user-facing text (unchanged from 0.4.x).</summary>
+    public static string Display(string internalPath) => internalPath.Replace('/', '\\');
 
     public void RefreshArchives(CancellationToken cancellationToken = default)
     {
@@ -62,7 +68,7 @@ public sealed class MeshAssetIndex
                 archiveVersions[pair.Key] = pair.Value;
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { complete = false; App.WriteDiagnostic(DiagnosticEvent.MeshArchiveReadFailed, ex, DiagnosticLevel.Warning); }
+            catch (Exception ex) { complete = false; Diagnostics.Write(DiagnosticEvent.MeshArchiveReadFailed, ex, DiagnosticLevel.Warning); }
         }
     }
 
@@ -72,8 +78,7 @@ public sealed class MeshAssetIndex
         if (relative is null) return "Invalid";
         try
         {
-            var full = Path.Combine(root, relative);
-            if (File.Exists(full)) return new FileInfo(full).Length > 0 ? "Loose" : "Empty";
+            if (FileSystem.Current.ResolveCaseInsensitive(root, relative) is { } full && File.Exists(full)) return new FileInfo(full).Length > 0 ? "Loose" : "Empty";
             // Archives may be enabled through plugin names or custom INI settings. Finding a path
             // establishes a potential source; it does not prove archive activation or NIF integrity.
             if (archived.Contains(relative)) return "Archive";
@@ -87,8 +92,7 @@ public sealed class MeshAssetIndex
         if (Normalize(path) is not { } relative) return false;
         try
         {
-            var wrong = Path.Combine(root, "meshes", relative);
-            return File.Exists(wrong) && new FileInfo(wrong).Length > 0;
+            return FileSystem.Current.ResolveCaseInsensitive(root, "meshes/" + relative) is { } wrong && File.Exists(wrong) && new FileInfo(wrong).Length > 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
@@ -136,7 +140,7 @@ public static class OutfitMeshPolicy
             .Select(item => item.piece.Name + "\n" + string.Join("\n", item.paths.Select(path =>
             {
                 var raw = path[(path.IndexOf(": ", StringComparison.Ordinal) + 2)..];
-                return "Expected: " + path + (assets.HasExtraMeshesCopy(raw) ? "\nBuilt copy found: meshes\\" + MeshAssetIndex.Normalize(raw) + " (extra meshes folder)" : "");
+                return "Expected: " + path + (assets.HasExtraMeshesCopy(raw) ? "\nBuilt copy found: meshes\\" + MeshAssetIndex.Display(MeshAssetIndex.Normalize(raw)!) + " (extra meshes folder)" : "");
             }))).ToList();
     }
 

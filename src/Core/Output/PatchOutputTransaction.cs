@@ -52,7 +52,7 @@ internal static class PatchOutputTransaction
         }
         catch (IOException exception)
         {
-            App.WriteDiagnostic(DiagnosticEvent.OutputLockFailed, exception);
+            Diagnostics.Write(DiagnosticEvent.OutputLockFailed, exception);
             throw new IOException("This output folder is busy. Close other patch operations using it and try again.", exception);
         }
     }
@@ -60,10 +60,8 @@ internal static class PatchOutputTransaction
     internal static string BackupRootFor(string directory)
     {
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(NormalizeRoot(directory).ToUpperInvariant())))[..16];
-        var localData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
-        if (string.IsNullOrWhiteSpace(localData) || !Path.IsPathFullyQualified(localData))
-            localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return Path.Combine(localData, "WearableDistributor", "Backups", hash);
+        // Windows: %LOCALAPPDATA%\WearableDistributor\Backups (unchanged). See PlatformPaths for macOS/Linux.
+        return Path.Combine(PlatformPaths.BackupsRoot, hash);
     }
 
     internal static void EnsureNoInterruptedWrite(string directory)
@@ -110,9 +108,9 @@ internal static class PatchOutputTransaction
         }
         catch (Exception failure)
         {
-            App.WriteDiagnostic(DiagnosticEvent.SnapshotCreateFailed, failure);
+            Diagnostics.Write(DiagnosticEvent.SnapshotCreateFailed, failure);
             // No destination has been touched while preparing the snapshot.
-            try { Directory.Delete(backupPath, true); } catch (Exception cleanup) { App.WriteDiagnostic(DiagnosticEvent.TemporaryCleanupFailed, cleanup, DiagnosticLevel.Warning); }
+            try { Directory.Delete(backupPath, true); } catch (Exception cleanup) { Diagnostics.Write(DiagnosticEvent.TemporaryCleanupFailed, cleanup, DiagnosticLevel.Warning); }
             throw;
         }
         try
@@ -129,7 +127,7 @@ internal static class PatchOutputTransaction
         }
         catch (Exception failure)
         {
-            App.WriteDiagnostic(DiagnosticEvent.OutputCommitFailed, failure);
+            Diagnostics.Write(DiagnosticEvent.OutputCommitFailed, failure);
             try
             {
                 ValidateSnapshot(root, backupPath, snapshot);
@@ -139,7 +137,7 @@ internal static class PatchOutputTransaction
             }
             catch (Exception rollbackFailure)
             {
-                App.WriteDiagnostic(DiagnosticEvent.OutputRollbackFailed, rollbackFailure);
+                Diagnostics.Write(DiagnosticEvent.OutputRollbackFailed, rollbackFailure);
                 throw new IOException($"The output update failed and automatic rollback could not finish. Close programs using the output files, then use Restore last backup. Backup: {backupPath}", new AggregateException(failure, rollbackFailure));
             }
             throw new IOException("The output update failed. The previous generated files have been restored.", failure);
@@ -148,9 +146,9 @@ internal static class PatchOutputTransaction
         try
         {
             foreach (var old in Directory.GetDirectories(backupRoot).OrderByDescending(Path.GetFileName, StringComparer.Ordinal).Skip(10))
-                try { Directory.Delete(old, true); } catch (Exception maintenance) { App.WriteDiagnostic(DiagnosticEvent.BackupMaintenanceFailed, maintenance, DiagnosticLevel.Warning); }
+                try { Directory.Delete(old, true); } catch (Exception maintenance) { Diagnostics.Write(DiagnosticEvent.BackupMaintenanceFailed, maintenance, DiagnosticLevel.Warning); }
         }
-        catch (Exception maintenance) { App.WriteDiagnostic(DiagnosticEvent.BackupMaintenanceFailed, maintenance, DiagnosticLevel.Warning); }
+        catch (Exception maintenance) { Diagnostics.Write(DiagnosticEvent.BackupMaintenanceFailed, maintenance, DiagnosticLevel.Warning); }
     }
 
     internal static void Restore(string directory, Action<string> validateStagedOutput)
@@ -186,10 +184,10 @@ internal static class PatchOutputTransaction
             if (snapshot.State == "Ready")
             {
                 snapshot.State = "Recovered";
-                try { SaveSnapshot(latest, snapshot); } catch (Exception maintenance) { App.WriteDiagnostic(DiagnosticEvent.BackupMaintenanceFailed, maintenance, DiagnosticLevel.Warning); }
+                try { SaveSnapshot(latest, snapshot); } catch (Exception maintenance) { Diagnostics.Write(DiagnosticEvent.BackupMaintenanceFailed, maintenance, DiagnosticLevel.Warning); }
             }
         }
-        finally { try { Directory.Delete(tempRoot, true); } catch (Exception cleanup) { App.WriteDiagnostic(DiagnosticEvent.TemporaryCleanupFailed, cleanup, DiagnosticLevel.Warning); } }
+        finally { try { Directory.Delete(tempRoot, true); } catch (Exception cleanup) { Diagnostics.Write(DiagnosticEvent.TemporaryCleanupFailed, cleanup, DiagnosticLevel.Warning); } }
     }
 
     private static void ValidateSnapshot(string root, string backupPath, OutputSnapshot snapshot)

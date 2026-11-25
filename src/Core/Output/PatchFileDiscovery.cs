@@ -27,7 +27,7 @@ public static class PatchFileDiscovery
                         (File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0) pending.Push(child);
             }
             catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
-            { App.WriteDiagnostic(DiagnosticEvent.FolderReadFailed, failure, DiagnosticLevel.Warning); }
+            { Diagnostics.Write(DiagnosticEvent.FolderReadFailed, failure, DiagnosticLevel.Warning); }
         }
         return files.Order(StringComparer.OrdinalIgnoreCase).ToList();
     }

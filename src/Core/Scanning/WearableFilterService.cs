@@ -107,7 +107,7 @@ public static class WearableFilterService
     }
 
     public static bool IsOwnDistribution(string path) => DetectedPatchReader.IsGeneratedFile(path) ||
-        path.Replace('/', '\\').Contains(@"\WearableDistributor\", StringComparison.OrdinalIgnoreCase);
+        FileSystem.ToInternal(path).Contains("/WearableDistributor/", StringComparison.OrdinalIgnoreCase);
 
     public static IEnumerable<string> SuppliedEditorIds(string text)
     {

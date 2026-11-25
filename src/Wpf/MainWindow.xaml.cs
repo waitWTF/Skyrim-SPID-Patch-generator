@@ -132,35 +132,7 @@ public partial class MainWindow : Window
     }
 
     private bool TryFindDataFolder(out string path, AppPreferences? settings = null)
-    {
-        settings ??= preferences;
-        var contextual = GameDataLocator.Find(settings.DataPath, settings.PluginListPath, settings.BaseGameDataPath);
-        if (contextual is not null) { path = contextual; return true; }
-        var roots = new List<string>
-        {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "steamapps", "common", "Skyrim Special Edition", "Data"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam", "steamapps", "common", "Skyrim Special Edition", "Data"),
-            @"C:\GOG Games\Skyrim Special Edition\Data",
-            @"H:\SteamLibrary\steamapps\common\Skyrim Special Edition\Data"
-        };
-        var steamRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
-        try
-        {
-            steamRoot = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string ?? steamRoot;
-            foreach (var key in new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Bethesda Softworks\Skyrim Special Edition", @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Bethesda Softworks\Skyrim Special Edition" })
-                if (Registry.GetValue(key, "Installed Path", null) is string installed) roots.Add(Path.Combine(installed, "Data"));
-        }
-        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException) { App.WriteDiagnostic(DiagnosticEvent.RegistryDiscoveryFailed, ex, DiagnosticLevel.Warning); }
-        roots.Add(Path.Combine(steamRoot, "steamapps", "common", "Skyrim Special Edition", "Data"));
-        var steamLibraries = Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf");
-        try { if (File.Exists(steamLibraries))
-            foreach (Match match in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(steamLibraries), "\\\"path\\\"\\s+\\\"([^\\\"]+)\\\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-                roots.Add(Path.Combine(match.Groups[1].Value.Replace("\\\\", "\\"), "steamapps", "common", "Skyrim Special Edition", "Data"));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { App.WriteDiagnostic(DiagnosticEvent.SteamDiscoveryFailed, ex, DiagnosticLevel.Warning); }
-        path = roots.FirstOrDefault(GameDataLocator.IsGameData) ?? "";
-        return !string.IsNullOrEmpty(path);
-    }
+        => GameInstallLocator.TryFindDataFolder(settings ?? preferences, out path);
 
     private void BrowseData_Click(object sender, RoutedEventArgs e)
     {

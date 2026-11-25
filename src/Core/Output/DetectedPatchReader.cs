@@ -24,7 +24,7 @@ public static class DetectedPatchReader
         {
             try { ReadLibrary(file.Root, file.Prefix, result, scannedPlugins); }
             catch (Exception failure) when (failure is not OperationCanceledException and not OutOfMemoryException)
-            { App.WriteDiagnostic(DiagnosticEvent.PatchLibraryReadFailed, failure, DiagnosticLevel.Warning); }
+            { Diagnostics.Write(DiagnosticEvent.PatchLibraryReadFailed, failure, DiagnosticLevel.Warning); }
         }
         return result;
     }
@@ -44,7 +44,7 @@ public static class DetectedPatchReader
                 if (manifest?.Entries is null || manifest.Entries.Count > 10000 || !pluginName.Equals(manifest.OutputPlugin, StringComparison.OrdinalIgnoreCase)) manifest = null;
             }
             catch (Exception failure) when (failure is JsonException or InvalidDataException)
-            { App.WriteDiagnostic(DiagnosticEvent.PatchLibraryReadFailed, failure, DiagnosticLevel.Warning); }
+            { Diagnostics.Write(DiagnosticEvent.PatchLibraryReadFailed, failure, DiagnosticLevel.Warning); }
         }
         if (manifest is not null)
         {
@@ -57,7 +57,7 @@ public static class DetectedPatchReader
                 entry.IncludedPieces ??= []; entry.ExcludedPieces ??= []; entry.RequiredMasters ??= []; entry.Audiences ??= [];
                 entry.PartChoices ??= []; entry.MerchantStock ??= []; entry.OutfitName ??= ""; entry.DistributionPath ??= ""; entry.Framework ??= "Unknown";
             }
-            if (metadataIncomplete) App.WriteDiagnostic(DiagnosticEvent.PatchLibraryReadFailed, new InvalidDataException("Incomplete inventory metadata."), DiagnosticLevel.Warning);
+            if (metadataIncomplete) Diagnostics.Write(DiagnosticEvent.PatchLibraryReadFailed, new InvalidDataException("Incomplete inventory metadata."), DiagnosticLevel.Warning);
         }
         var outfits = new Dictionary<string, (uint Id, List<FormKey> Items)>(StringComparer.OrdinalIgnoreCase);
         var lists = new Dictionary<FormKey, List<FormKey>>();
@@ -73,7 +73,7 @@ public static class DetectedPatchReader
                     lists[list.FormKey] = (list.Entries ?? []).Where(item => item.Data is not null).Select(item => item.Data!.Reference.FormKey).ToList();
             }
             catch (Exception failure) when (failure is not OperationCanceledException and not OutOfMemoryException)
-            { App.WriteDiagnostic(DiagnosticEvent.PatchLibraryReadFailed, failure, DiagnosticLevel.Warning); pluginIssue = "Generated ESP could not be read."; }
+            { Diagnostics.Write(DiagnosticEvent.PatchLibraryReadFailed, failure, DiagnosticLevel.Warning); pluginIssue = "Generated ESP could not be read."; }
         }
         else pluginIssue = "Generated ESP is missing; inventory alone is not proof of a completed patch.";
         List<FormKey> Pieces(IEnumerable<FormKey> seeds)
@@ -97,7 +97,7 @@ public static class DetectedPatchReader
         {
             try { managedHealth = PatchHealthService.Inspect(root, manifest!, scannedPlugins); }
             catch (Exception failure) when (failure is IOException or ArgumentException or InvalidOperationException)
-            { App.WriteDiagnostic(DiagnosticEvent.PatchHealthFailed, failure, DiagnosticLevel.Warning); }
+            { Diagnostics.Write(DiagnosticEvent.PatchHealthFailed, failure, DiagnosticLevel.Warning); }
         }
         var entries = manifest?.Entries ?? [];
         var recorded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

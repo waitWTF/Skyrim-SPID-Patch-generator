@@ -103,7 +103,7 @@ public static class PatchInventoryService
                             if (form.Plugin.Equals(PatchGenerator.OutputPluginName, StringComparison.OrdinalIgnoreCase))
                                 outfitEditorId = outfitEditorIds.GetValueOrDefault(form.Id, "");
                         }
-                        catch (InvalidDataException error) { App.WriteDiagnostic(DiagnosticEvent.LegacyRuleReadFailed, error, DiagnosticLevel.Warning); }
+                        catch (InvalidDataException error) { Diagnostics.Write(DiagnosticEvent.LegacyRuleReadFailed, error, DiagnosticLevel.Warning); }
                     }
                 }
                 manifest.Entries.Add(new PatchManifestEntry
@@ -203,7 +203,7 @@ public static class PatchInventoryService
         }
         finally
         {
-            try { Directory.Delete(tempRoot, true); } catch (Exception cleanup) { App.WriteDiagnostic(DiagnosticEvent.TemporaryCleanupFailed, cleanup, DiagnosticLevel.Warning); }
+            try { Directory.Delete(tempRoot, true); } catch (Exception cleanup) { Diagnostics.Write(DiagnosticEvent.TemporaryCleanupFailed, cleanup, DiagnosticLevel.Warning); }
         }
     }
 

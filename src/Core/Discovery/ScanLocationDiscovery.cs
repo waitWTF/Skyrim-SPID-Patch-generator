@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.IO;
 
 namespace WearableDistributor;
 
@@ -13,17 +11,10 @@ public static class ScanLocationDiscovery
 {
     public static bool IsMo2Attached() => InjectedDirectory() is not null;
 
-    private static string? InjectedDirectory()
-    {
-        try
-        {
-            using var process = Process.GetCurrentProcess();
-            return process.Modules.Cast<ProcessModule>()
-                .Where(module => module.ModuleName.Equals("usvfs_x64.dll", StringComparison.OrdinalIgnoreCase) || module.ModuleName.Equals("usvfs_x86.dll", StringComparison.OrdinalIgnoreCase))
-                .Select(module => Path.GetDirectoryName(module.FileName)).FirstOrDefault();
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { App.WriteDiagnostic(DiagnosticEvent.Mo2ModuleProbeFailed, ex, DiagnosticLevel.Warning); return null; }
-    }
+    private static readonly string[] UsvfsModules = ["usvfs_x64.dll", "usvfs_x86.dll"];
+
+    /// <summary>MO2's usvfs DLL folder when this process runs inside MO2 (Windows only; null elsewhere).</summary>
+    private static string? InjectedDirectory() => PlatformProbe.Current.FindLoadedModuleDirectory(UsvfsModules);
 
     public static List<ScanLocation> Discover(AppPreferences preferences, string? installedGameData)
     {
@@ -42,7 +33,7 @@ public static class ScanLocationDiscovery
                     if (File.Exists(config)) configs.Add(config);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { App.WriteDiagnostic(DiagnosticEvent.Mo2ConfigProbeFailed, ex, DiagnosticLevel.Warning); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { Diagnostics.Write(DiagnosticEvent.Mo2ConfigProbeFailed, ex, DiagnosticLevel.Warning); }
         }
         var instanceRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModOrganizer");
         try
@@ -54,7 +45,7 @@ public static class ScanLocationDiscovery
                     if (File.Exists(config)) configs.Add(config);
                 }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { App.WriteDiagnostic(DiagnosticEvent.Mo2ConfigProbeFailed, ex, DiagnosticLevel.Warning); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Diagnostics.Write(DiagnosticEvent.Mo2ConfigProbeFailed, ex, DiagnosticLevel.Warning); }
 
         foreach (var config in configs)
         {
@@ -86,7 +77,7 @@ public static class ScanLocationDiscovery
                     (attached ? "MO2's virtual filesystem is attached. Confirm this is the instance/profile used for this launch; command-line profile overrides may differ from the saved configuration." : "Launch this app through this MO2 instance to see its installed mods. A standalone scan cannot reproduce its virtual load order."),
                     attached, localInjection, mods));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { App.WriteDiagnostic(DiagnosticEvent.Mo2ConfigProbeFailed, ex, DiagnosticLevel.Warning); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { Diagnostics.Write(DiagnosticEvent.Mo2ConfigProbeFailed, ex, DiagnosticLevel.Warning); }
         }
         if (GameDataLocator.IsGameData(preferences.DataPath))
             locations.Add(new ScanLocation("Saved game Data folder", preferences.DataPath, preferences.PluginListPath, "Saved location. " + DescribeVisibility(preferences.DataPath, preferences.PluginListPath), true));
@@ -102,10 +93,11 @@ public static class ScanLocationDiscovery
     public static IReadOnlyList<string> FindVortexStagingRoots(AppPreferences preferences)
     {
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var drive in DriveInfo.GetDrives().Where(drive => drive.DriveType == DriveType.Fixed && drive.IsReady))
-            foreach (var relative in new[] { @"Vortex Mods\skyrimse", @"Vortex Mods\Skyrim Special Edition", @"Games\Vortex Mods\skyrimse" })
+        // Vortex is Windows-only; off Windows the probe reports no drives.
+        foreach (var drive in PlatformProbe.Current.FixedDriveRoots())
+            foreach (var relative in new[] { "Vortex Mods/skyrimse", "Vortex Mods/Skyrim Special Edition", "Games/Vortex Mods/skyrimse" })
             {
-                var candidate = Path.Combine(drive.RootDirectory.FullName, relative);
+                var candidate = Path.Combine([drive, .. FileSystem.Segments(relative)]);
                 if (Directory.Exists(candidate)) roots.Add(candidate);
             }
         if (!string.IsNullOrWhiteSpace(preferences.DataPath) && Directory.Exists(preferences.DataPath) && !GameDataLocator.IsGameData(preferences.DataPath)) roots.Add(preferences.DataPath);

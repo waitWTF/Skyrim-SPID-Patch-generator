@@ -22,10 +22,9 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Mutagen.Bethesda.Skyrim" />
+    <ProjectReference Include="..\Core\WearableDistributor.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Translations\*.json" />
-    <Content Include="Translations\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="assets\WearableDistributor.ico" />
   </ItemGroup>
   <Import Project="..\..\tools\ReleaseLayout.targets" />

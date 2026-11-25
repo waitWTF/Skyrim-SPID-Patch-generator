@@ -246,7 +246,7 @@ public static class PatchGenerator
         }
         finally
         {
-            try { Directory.Delete(tempDirectory, true); } catch (Exception cleanup) { App.WriteDiagnostic(DiagnosticEvent.TemporaryCleanupFailed, cleanup, DiagnosticLevel.Warning); }
+            try { Directory.Delete(tempDirectory, true); } catch (Exception cleanup) { Diagnostics.Write(DiagnosticEvent.TemporaryCleanupFailed, cleanup, DiagnosticLevel.Warning); }
         }
     }
 
@@ -357,7 +357,7 @@ public static class PatchGenerator
                 return form.Plugin.Equals(OutputPluginName, StringComparison.OrdinalIgnoreCase) && replacingIds.Contains(form.Id);
             }
             catch (Exception error) when (error is InvalidDataException or ArgumentException or InvalidOperationException or FormatException or OverflowException)
-            { App.WriteDiagnostic(DiagnosticEvent.LegacyRuleReadFailed, error, DiagnosticLevel.Warning); return false; }
+            { Diagnostics.Write(DiagnosticEvent.LegacyRuleReadFailed, error, DiagnosticLevel.Warning); return false; }
         }
     }
 

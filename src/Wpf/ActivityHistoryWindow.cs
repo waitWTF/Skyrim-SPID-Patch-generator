@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
@@ -39,15 +40,43 @@ public sealed class ActivityHistoryWindow : Window
         var clear = UiTheme.Button(Loc.T("Clear history")); clear.Click += (_, _) => ActivityHistory.Clear();
         tools.Children.Add(follow); tools.Children.Add(clear); header.Children.Add(tools);
         DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
-        var grid = new DataGrid { ItemsSource = ActivityHistory.Entries, AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single };
+        var grid = new DataGrid { ItemsSource = ActivityHistoryView.Entries, AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single };
         grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("TIME"), Binding = new Binding(nameof(ActivityEntry.Time)), Width = 88 });
         var textStyle = new Style(typeof(TextBlock)); textStyle.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
         grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("ACTIVITY"), Binding = new Binding(nameof(ActivityEntry.Action)), Width = new DataGridLength(1, DataGridLengthUnitType.Star), ElementStyle = textStyle });
-        void FollowLatest() { if (follow.IsChecked == true && ActivityHistory.Entries.Count > 0) grid.ScrollIntoView(ActivityHistory.Entries[^1]); }
+        void FollowLatest() { if (follow.IsChecked == true && ActivityHistoryView.Entries.Count > 0) grid.ScrollIntoView(ActivityHistoryView.Entries[^1]); }
         NotifyCollectionChangedEventHandler changed = (_, _) => { if (IsLoaded) FollowLatest(); };
-        ((INotifyCollectionChanged)ActivityHistory.Entries).CollectionChanged += changed;
-        Closed += (_, _) => ((INotifyCollectionChanged)ActivityHistory.Entries).CollectionChanged -= changed;
+        ((INotifyCollectionChanged)ActivityHistoryView.Entries).CollectionChanged += changed;
+        Closed += (_, _) => ((INotifyCollectionChanged)ActivityHistoryView.Entries).CollectionChanged -= changed;
         follow.Checked += (_, _) => FollowLatest(); Loaded += (_, _) => FollowLatest();
         root.Children.Add(grid); Content = root;
+    }
+}
+
+/// <summary>WPF view of the Core <see cref="ActivityHistory"/>: mirrors its events onto the UI thread.</summary>
+public static class ActivityHistoryView
+{
+    private static readonly ObservableCollection<ActivityEntry> entries = Create();
+    public static ReadOnlyObservableCollection<ActivityEntry> Entries { get; } = new(entries);
+
+    private static ObservableCollection<ActivityEntry> Create()
+    {
+        var collection = new ObservableCollection<ActivityEntry>();
+        ActivityHistory.Added += entry => OnUiThread(() =>
+        {
+            if (collection.Count > 0 && ReferenceEquals(collection[^1], entry)) return;
+            collection.Add(entry);
+            while (collection.Count > ActivityHistory.MaxEntries) collection.RemoveAt(0);
+        });
+        ActivityHistory.Cleared += () => OnUiThread(collection.Clear);
+        foreach (var entry in ActivityHistory.Snapshot()) collection.Add(entry);
+        return collection;
+    }
+
+    private static void OnUiThread(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.HasShutdownStarted) return;
+        if (dispatcher.CheckAccess()) action(); else dispatcher.BeginInvoke(action);
     }
 }

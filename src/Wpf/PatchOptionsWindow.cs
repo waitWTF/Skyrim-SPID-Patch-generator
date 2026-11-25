@@ -259,7 +259,7 @@ public sealed class PatchOptionsWindow : Window
 
         var chance = new ComboBox { Width = 140, IsEditable = !IsSkyPatcher, IsEnabled = !IsSkyPatcher, ItemsSource = new[] { "100", "80", "50", "25", "10", "5" }, Text = config.Chance, Margin = new Thickness(0, 5, 14, 5) };
         if (IsSkyPatcher) { chance.SelectedItem = "100"; chance.Text = "100"; }
-        var gender = new ComboBox { Width = 150, ItemsSource = new[] { "Any", "Female", "Male" }, ItemTemplate = Loc.ChoiceTemplate(), SelectedItem = config.Gender, Margin = new Thickness(0, 5, 14, 5) };
+        var gender = new ComboBox { Width = 150, ItemsSource = new[] { "Any", "Female", "Male" }, ItemTemplate = LocUi.ChoiceTemplate(), SelectedItem = config.Gender, Margin = new Thickness(0, 5, 14, 5) };
         if (gender.SelectedItem is null) gender.SelectedIndex = 0;
         var settings = new StackPanel();
         var npcMode = new CheckBox { Content = Loc.T("Distribute outfits for NPCs to wear"), IsChecked = config.DistributeToNpcs, Margin = new Thickness(0, 0, 0, 8) };
@@ -321,7 +321,7 @@ public sealed class PatchOptionsWindow : Window
         ruleList.Columns.Add(new DataGridTextColumn { Header = Loc.T("Roles / races"), Binding = new Binding(nameof(AudienceRow.Details)), Width = new DataGridLength(1.5, DataGridLengthUnitType.Star) });
         ruleList.Columns.Add(new DataGridTextColumn { Header = Loc.T("NPCs"), Binding = new Binding(nameof(AudienceRow.Matches)), Width = 70 });
         var audiencesEmpty = UiTheme.Caption(Loc.T("No NPC groups added yet. Choose who should wear this outfit, then click Add NPC group."));
-        var collection = new ComboBox { MinWidth = 250, MaxWidth = 340, ItemsSource = targeting.GetCollections(), ItemTemplate = Loc.ChoiceTemplate(), SelectedIndex = 0, Margin = new Thickness(0, 5, 12, 6) };
+        var collection = new ComboBox { MinWidth = 250, MaxWidth = 340, ItemsSource = targeting.GetCollections(), ItemTemplate = LocUi.ChoiceTemplate(), SelectedIndex = 0, Margin = new Thickness(0, 5, 12, 6) };
         var group = new ComboBox { MinWidth = 200, MaxWidth = 320, Margin = new Thickness(0, 5, 0, 6) };
         var groupText = new FrameworkElementFactory(typeof(TextBlock));
         groupText.SetBinding(TextBlock.TextProperty, new Binding { Converter = new GroupLabelConverter(label =>

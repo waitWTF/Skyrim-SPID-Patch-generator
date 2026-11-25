@@ -1,12 +1,10 @@
-using System.IO;
-
 namespace WearableDistributor;
 
 internal static class BuildInfo
 {
     public const string Label = "v0.4.12 · LOCAL LANGUAGE PREVIEW";
-    public static string SettingsRoot => Environment.GetEnvironmentVariable("WEARABLE_DISTRIBUTOR_SETTINGS_DIR") is { Length: > 0 } isolated
-        ? Path.GetFullPath(isolated) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WearableDistributor");
+    /// <summary>Settings and support log folder. See <see cref="PlatformPaths"/> for per-OS locations and overrides.</summary>
+    public static string SettingsRoot => PlatformPaths.SettingsRoot;
     public static void CheckOutput(string root)
     {
         if (File.Exists(Path.Combine(root, "SkyrimSPIDPresetTest.esp")) || File.Exists(Path.Combine(root, "SkyrimSPIDPresetTest.patch.json")))

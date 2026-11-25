@@ -79,7 +79,7 @@ internal sealed class OutfitPartsEditor : StackPanel
         required.SetValue(AutomationProperties.NameProperty, "Required outfit part"); required.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
         Grid.Columns.Add(new DataGridTemplateColumn { Header = Loc.T("Required"), CellTemplate = new DataTemplate { VisualTree = required }, Width = 100 });
         var mode = new FrameworkElementFactory(typeof(ComboBox)); mode.SetValue(ItemsControl.ItemsSourceProperty, WearableRecord.PartModes); mode.SetBinding(Selector.SelectedItemProperty, new Binding(nameof(WearableRecord.PartMode)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
-        mode.SetValue(ItemsControl.ItemTemplateProperty, Loc.ChoiceTemplate());
+        mode.SetValue(ItemsControl.ItemTemplateProperty, LocUi.ChoiceTemplate());
         mode.SetValue(AutomationProperties.NameProperty, "Part inclusion mode");
         Grid.Columns.Add(new DataGridTemplateColumn { Header = Loc.T("State"), CellTemplate = new DataTemplate { VisualTree = mode }, Width = 140 });
         var probability = new FrameworkElementFactory(typeof(ComboBox)); probability.SetValue(ItemsControl.ItemsSourceProperty, Enumerable.Range(1, 99).ToList()); probability.SetBinding(Selector.SelectedItemProperty, new Binding(nameof(WearableRecord.OptionalChance)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });

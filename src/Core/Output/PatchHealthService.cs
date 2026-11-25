@@ -30,12 +30,12 @@ public static class PatchHealthService
                     outfitIdsByEditorId[outfit.EditorID!] = outfit.FormKey.ID;
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or InvalidOperationException)
-            { App.WriteDiagnostic(DiagnosticEvent.PatchHealthFailed, ex, DiagnosticLevel.Warning); pluginIssue = "The generated ESP could not be read: " + ex.Message; }
+            { Diagnostics.Write(DiagnosticEvent.PatchHealthFailed, ex, DiagnosticLevel.Warning); pluginIssue = "The generated ESP could not be read: " + ex.Message; }
         }
         var scanned = scannedPlugins?.ToDictionary(plugin => plugin.Plugin, StringComparer.OrdinalIgnoreCase);
         string? merchandiseIssue = null;
         try { MerchantStockService.Validate(outputDirectory, manifest); }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or InvalidOperationException or ArgumentException) { App.WriteDiagnostic(DiagnosticEvent.PatchHealthFailed, ex, DiagnosticLevel.Warning); merchandiseIssue = ex.Message; }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or InvalidOperationException or ArgumentException) { Diagnostics.Write(DiagnosticEvent.PatchHealthFailed, ex, DiagnosticLevel.Warning); merchandiseIssue = ex.Message; }
         var distributionFiles = new Dictionary<string, GeneratedDistributionIndex>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in manifest.Entries)
         {
@@ -63,7 +63,7 @@ public static class PatchHealthService
                 " This is a file-health check, not an in-game distribution test.");
             result[entry] = health;
             if (health.Status is "Missing / unreadable ESP" or "Missing INI" or "Missing outfit")
-                App.WriteDiagnostic(DiagnosticEvent.PatchHealthFailed, level: DiagnosticLevel.Warning);
+                Diagnostics.Write(DiagnosticEvent.PatchHealthFailed, level: DiagnosticLevel.Warning);
         }
         return result;
     }
@@ -93,7 +93,7 @@ public static class PatchHealthService
             PatchGenerator.ValidateInventoryDistribution(directory, entry, outfitIds, index); return null;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or InvalidOperationException or ArgumentException)
-        { App.WriteDiagnostic(DiagnosticEvent.PatchHealthFailed, ex, DiagnosticLevel.Warning); return new("Rules need repair", ex.Message); }
+        { Diagnostics.Write(DiagnosticEvent.PatchHealthFailed, ex, DiagnosticLevel.Warning); return new("Rules need repair", ex.Message); }
     }
 
     private static bool HasRemovedPart(PatchManifestEntry entry, PluginEntry source)

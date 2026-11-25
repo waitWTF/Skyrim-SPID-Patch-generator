@@ -246,7 +246,7 @@
                   </DataGridTemplateColumn>
                   <DataGridTextColumn Header="{local:Tr Key=xaml.b04c4ecb1dcec4}" Binding="{Binding Plugin}" Width="2*" IsReadOnly="True" />
                   <DataGridTextColumn Header="{local:Tr Key=xaml.65d0413293f1c7}" Binding="{Binding PieceCount}" Width="65" IsReadOnly="True" />
-                  <DataGridTextColumn Header="{local:Tr Key=xaml.186fbf67f4233b}" Binding="{Binding PatchStatus, Converter={x:Static local:Loc.ChoiceTextConverter}}" Width="110" IsReadOnly="True" />
+                  <DataGridTextColumn Header="{local:Tr Key=xaml.186fbf67f4233b}" Binding="{Binding PatchStatus, Converter={x:Static local:LocUi.ChoiceTextConverter}}" Width="110" IsReadOnly="True" />
                   <DataGridTextColumn Header="{local:Tr Key=xaml.07416cee840c35}" Binding="{Binding LibraryNote}" Width="*" IsReadOnly="True" />
                 </DataGrid.Columns>
               </DataGrid>
