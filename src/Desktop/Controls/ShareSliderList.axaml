@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:WearableDistributor.Desktop.Localization"
+             xmlns:s="using:WearableDistributor.Desktop.Shares"
+             xmlns:c="using:WearableDistributor.Desktop.Controls"
+             x:Class="WearableDistributor.Desktop.Controls.ShareSliderList"
+             x:DataType="s:ShareSliderListViewModel">
+  <StackPanel Spacing="{DynamicResource SpaceM}">
+    <c:ShareBar Caption="{Binding Caption}" Segments="{Binding Segments}" />
+    <ItemsControl ItemsSource="{Binding Rows}" KeyboardNavigation.TabNavigation="Continue">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="s:ShareRowViewModel">
+          <Grid ColumnDefinitions="16,150,*,60,Auto,36,36" Margin="0,2" MinHeight="36">
+            <Border Width="12" Height="12" CornerRadius="3" Background="{Binding Swatch}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0,8,0" />
+            <Slider Grid.Column="2" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" TickFrequency="1"
+                    IsSnapToTickEnabled="True" Value="{Binding SliderValue}" IsVisible="{Binding IsOutfit}"
+                    VerticalAlignment="Center" AutomationProperties.Name="{Binding AccessibleName}" />
+            <TextBlock Grid.Column="2" Classes="caption" Text="{l:Tr 'Whatever is left over'}" VerticalAlignment="Center"
+                       IsVisible="{Binding IsKeepNormal}" Margin="4,0" />
+            <TextBox Grid.Column="3" Text="{Binding TypedText, UpdateSourceTrigger=LostFocus}" HorizontalContentAlignment="Right"
+                     Margin="8,0,0,0" Padding="6,2" MinHeight="30" Height="32" KeyDown="OnNumberKeyDown"
+                     AutomationProperties.Name="{Binding AccessibleName}" ToolTip.Tip="{l:Tr 'Type an exact number. The row locks so it stays put.'}" />
+            <Border Grid.Column="4" IsVisible="{Binding HasDelta}" Background="{DynamicResource RaisedBrush}" CornerRadius="8"
+                    Padding="6,1" Margin="6,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <TextBlock Text="{Binding DeltaText}" Classes="caption" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+            </Border>
+            <ToggleButton Grid.Column="5" Classes="lock" IsChecked="{Binding IsLocked}" AutomationProperties.Name="{Binding LockName}"
+                          ToolTip.Tip="{Binding LockName}" />
+            <Button Grid.Column="6" Classes="quiet" Content="✕" Command="{Binding RemoveCommand}" IsVisible="{Binding IsOutfit}"
+                    Padding="0" Width="32" MinHeight="32" AutomationProperties.Name="{l:Tr 'Remove this outfit'}"
+                    ToolTip.Tip="{l:Tr 'Remove this outfit'}" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="caption" Text="{Binding Message}" Foreground="{DynamicResource WarningBrush}"
+               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Border Classes="raised" IsVisible="{Binding CanUndo}" Padding="10,6" HorizontalAlignment="Left">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceS}">
+        <TextBlock Classes="caption" Text="{Binding UndoText}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+        <Button Classes="link" Content="{l:Tr 'Undo'}" Command="{Binding UndoCommand}" AutomationProperties.Name="{l:Tr 'Undo'}" />
+      </StackPanel>
+    </Border>
+    <WrapPanel>
+      <TextBlock Classes="caption" Text="{l:Tr 'Presets:'}" VerticalAlignment="Center" Margin="0,0,8,6" />
+      <Button Classes="quiet" Content="{l:Tr 'Even split'}" Command="{Binding EvenSplitCommand}" Margin="0,0,6,6" />
+      <Button Classes="quiet" Content="{l:Tr 'Mostly first'}" Command="{Binding MostlyFirstCommand}" Margin="0,0,6,6" />
+      <Button Classes="quiet" Content="{l:Tr 'Rare extra (10%)'}" Command="{Binding RareExtraCommand}" Margin="0,0,6,6" />
+      <Button Classes="quiet" Content="{l:Tr 'Reset'}" Command="{Binding ResetCommand}" Margin="0,0,6,6" />
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

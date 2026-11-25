@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cross-platform Avalonia desktop shell (macOS, Windows, Linux). WPF stays frozen in src/Wpf. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>SkyrimSPIDPatchGenerator.Desktop</AssemblyName>
+    <RootNamespace>WearableDistributor.Desktop</RootNamespace>
+    <Product>Skyrim SPID Patch Generator</Product>
+    <ApplicationIcon>..\Wpf\assets\WearableDistributor.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <!-- Headless + Skia power the smoke test and the review screenshots (no window needed). -->
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\WearableDistributor.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The Windows .ico is shared with the WPF app; the PNG is the window icon on every OS (macOS needs PNG). -->
+    <AvaloniaResource Include="..\Wpf\assets\WearableDistributor.ico" Link="assets\WearableDistributor.ico" />
+    <AvaloniaResource Include="assets\AppIcon.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WearableDistributor.Desktop.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:WearableDistributor.Desktop.Localization"
+             xmlns:c="using:WearableDistributor.Desktop.Controls"
+             xmlns:vm="using:WearableDistributor.Desktop.ViewModels"
+             x:Class="WearableDistributor.Desktop.Views.GalleryView"
+             x:DataType="vm:GalleryViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="{DynamicResource SpaceL}">
+      <StackPanel>
+        <TextBlock Classes="page-title" Text="{Binding Title}" />
+        <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
+      </StackPanel>
+      <Grid ColumnDefinitions="*,16,*">
+        <StackPanel Spacing="{DynamicResource SpaceL}">
+          <c:Card Header="{l:Tr 'Sometimes gets'}">
+            <StackPanel Spacing="{DynamicResource SpaceS}">
+              <c:ShareSliderList DataContext="{Binding Shares}" />
+              <Button Content="{l:Tr '+ Add outfit'}" Command="{Binding AddOutfitCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+          </c:Card>
+          <c:NoticeCard Severity="Blocking" Title="{l:Tr 'Some women would be invisible'}" Messages="{Binding BlockingMessages}"
+                        Actions="{Binding BlockingActions}" Details="{Binding Details}" />
+          <c:NoticeCard Severity="ShouldFix" Title="{l:Tr 'Two rules dress the same people'}" Messages="{Binding ShouldFixMessages}"
+                        Actions="{Binding ShouldFixActions}" />
+          <c:NoticeCard Severity="Fyi" Title="{l:Tr 'Some people keep their clothes'}" Messages="{Binding FyiMessages}" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="{DynamicResource SpaceL}">
+          <c:Card Header="{l:Tr 'Groups'}" Padding="10">
+            <c:CategoryTree DataContext="{Binding Groups}" Height="260" />
+          </c:Card>
+          <c:Card Header="{l:Tr 'Virtual list (50,000 rows)'}" Padding="10">
+            <ListBox Classes="virtual-list" ItemsSource="{Binding ManyPeople}" Height="180" AutomationProperties.Name="{l:Tr 'People'}" />
+          </c:Card>
+          <c:Card Header="{l:Tr 'Loading, buttons and dialog'}">
+            <StackPanel Spacing="{DynamicResource SpaceM}">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <c:LoadingIcon Width="40" Height="40" />
+                <ProgressBar Width="160" Value="62" VerticalAlignment="Center" />
+                <ProgressBar Width="80" IsIndeterminate="True" VerticalAlignment="Center" />
+              </StackPanel>
+              <WrapPanel>
+                <Button Content="{l:Tr 'Default'}" Margin="0,0,6,6" />
+                <Button Classes="primary" Content="{l:Tr 'Primary'}" Margin="0,0,6,6" />
+                <Button Classes="quiet" Content="{l:Tr 'Quiet'}" Margin="0,0,6,6" />
+                <Button Content="{l:Tr 'Show a dialog'}" Command="{Binding ShowDialogCommand}" Margin="0,0,6,6" />
+              </WrapPanel>
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <CheckBox Content="{l:Tr 'Checked'}" IsChecked="True" />
+                <CheckBox Content="{l:Tr 'Some'}" IsThreeState="True" IsChecked="{x:Null}" />
+                <CheckBox Content="{l:Tr 'Off'}" />
+              </StackPanel>
+              <TextBox PlaceholderText="{l:Tr 'Search people…'}" />
+              <TabControl>
+                <TabItem Header="{l:Tr 'No outfit rule yet'}" />
+                <TabItem Header="{l:Tr 'Already dressed by a rule'}" />
+              </TabControl>
+            </StackPanel>
+          </c:Card>
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

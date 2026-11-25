@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:WearableDistributor.Desktop.Localization"
+             xmlns:c="using:WearableDistributor.Desktop.Controls"
+             xmlns:o="using:WearableDistributor.Desktop.Onboarding"
+             x:Class="WearableDistributor.Desktop.Views.OnboardingView"
+             x:DataType="o:OnboardingViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <c:Card MaxWidth="680" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="{DynamicResource SpaceL}">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Image Source="avares://SkyrimSPIDPatchGenerator.Desktop/assets/AppIcon.png" Width="40" Height="40" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes="overline" Text="SKYRIM SPID PATCH GENERATOR" />
+            <TextBlock Classes="page-title" Text="{Binding Helper}" />
+          </StackPanel>
+        </StackPanel>
+        <!-- 1 Choose who · 2 Choose what they wear · 3 Check and save -->
+        <WrapPanel>
+          <TextBlock Classes="muted" Text="{l:Tr '1 Choose who'}" Margin="0,0,20,4" />
+          <TextBlock Classes="muted" Text="{l:Tr '2 Choose what they wear'}" Margin="0,0,20,4" />
+          <TextBlock Classes="muted" Text="{l:Tr '3 Check and save'}" Margin="0,0,20,4" />
+        </WrapPanel>
+
+        <TextBlock Classes="section-header" Text="{l:Tr 'Where is your game?'}" Margin="0" />
+
+        <!-- Finding -->
+        <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsFinding}">
+          <c:LoadingIcon Width="28" Height="28" />
+          <TextBlock Text="{l:Tr 'Looking for your game and mod manager…'}" VerticalAlignment="Center" Classes="muted" />
+        </StackPanel>
+
+        <!-- Choose -->
+        <StackPanel Spacing="{DynamicResource SpaceS}" IsVisible="{Binding IsChoosing}">
+          <c:NoticeCard Severity="ShouldFix" IsVisible="{Binding FindFailed}" Margin="0"
+                        Title="{l:Tr 'We could not look for your game automatically.'}"
+                        Messages="{Binding FindFailedMessages}" Actions="{Binding FindFailedActions}" />
+          <ItemsControl ItemsSource="{Binding Choices}" AutomationProperties.Name="{l:Tr 'Where is your game?'}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="o:SetupChoiceViewModel">
+                <RadioButton Classes="choice" GroupName="SetupChoice" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Title}">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Right" Classes="raised" Padding="8,2" CornerRadius="10" IsVisible="{Binding HasStatus}">
+                      <TextBlock Text="{Binding StatusText}" Classes="caption" />
+                    </Border>
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                  </DockPanel>
+                </RadioButton>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="caption" Text="{l:Tr 'Nothing in your game or mods is changed by scanning.'}" />
+        </StackPanel>
+
+        <!-- Scanning -->
+        <StackPanel Spacing="{DynamicResource SpaceS}" IsVisible="{Binding IsScanning}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <c:LoadingIcon Width="28" Height="28" />
+            <TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center" />
+          </StackPanel>
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" AutomationProperties.Name="{Binding ProgressText}" />
+          <TextBlock Classes="caption" Text="{l:Tr 'You can keep using the app while this runs.'}" />
+          <Button Content="{l:Tr 'Cancel'}" Command="{Binding CancelScanCommand}" HorizontalAlignment="Left" />
+        </StackPanel>
+
+        <!-- Scan problems -->
+        <c:NoticeCard Severity="ShouldFix" IsVisible="{Binding HasScanProblems}" Margin="0"
+                      Title="{Binding ProblemText}" Actions="{Binding ProblemActions}" />
+
+        <DockPanel IsVisible="{Binding !IsScanning}">
+          <Button DockPanel.Dock="Right" Classes="primary" Content="{l:Tr 'Scan my mods ▸'}" Command="{Binding ScanCommand}"
+                  IsVisible="{Binding IsChoosing}" AutomationProperties.Name="{l:Tr 'Scan my mods'}" />
+          <Button DockPanel.Dock="Right" Classes="primary" Content="{l:Tr 'Continue'}" Command="{Binding ContinueAnywayCommand}"
+                  IsVisible="{Binding HasScanProblems}" AutomationProperties.Name="{l:Tr 'Continue without the skipped mods'}" />
+          <Panel />
+        </DockPanel>
+      </StackPanel>
+    </c:Card>
+  </ScrollViewer>
+</UserControl>

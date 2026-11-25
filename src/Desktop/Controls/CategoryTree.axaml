@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:WearableDistributor.Desktop.Localization"
+             xmlns:cat="using:WearableDistributor.Desktop.Categories"
+             x:Class="WearableDistributor.Desktop.Controls.CategoryTree"
+             x:DataType="cat:CategoryTreeViewModel">
+  <!-- A flattened, virtualized ListBox (VirtualizingStackPanel) instead of TreeView: scales to thousands of groups. -->
+  <ListBox Name="List" Classes="tree" ItemsSource="{Binding VisibleNodes}" SelectedItem="{Binding Selected}" SelectionMode="Single"
+           AutomationProperties.Name="{l:Tr 'Groups'}" KeyboardNavigation.TabNavigation="Once">
+    <ListBox.ItemsPanel>
+      <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+    </ListBox.ItemsPanel>
+    <ListBox.ItemTemplate>
+      <DataTemplate x:DataType="cat:CategoryNode">
+        <Grid ColumnDefinitions="Auto,20,Auto,*,Auto" AutomationProperties.Name="{Binding AccessibleName}">
+          <Border Width="{Binding Indent}" />
+          <ToggleButton Grid.Column="1" Classes="expander-header" Padding="0" IsChecked="{Binding IsExpanded}"
+                        IsVisible="{Binding HasChildren}" Focusable="False" VerticalAlignment="Center"
+                        AutomationProperties.Name="{l:Tr 'Show groups inside'}" />
+          <CheckBox Grid.Column="2" IsThreeState="True" IsChecked="{Binding IsChecked}" Focusable="False"
+                    VerticalAlignment="Center" AutomationProperties.Name="{Binding AccessibleName}" />
+          <TextBlock Grid.Column="3" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="2,0,8,0" />
+          <TextBlock Grid.Column="4" Classes="caption" Text="{Binding CountText}" VerticalAlignment="Center" />
+        </Grid>
+      </DataTemplate>
+    </ListBox.ItemTemplate>
+  </ListBox>
+</UserControl>

@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:WearableDistributor.Desktop.Localization"
+             xmlns:c="using:WearableDistributor.Desktop.Controls"
+             xmlns:vm="using:WearableDistributor.Desktop.ViewModels"
+             x:Class="WearableDistributor.Desktop.Views.RulesView"
+             x:DataType="vm:RulesViewModel">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource GapBelowL}">
+      <TextBlock Classes="page-title" Text="{Binding Title}" />
+      <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
+    </StackPanel>
+    <c:EmptyState Title="{Binding EmptyTitle}" Text="{Binding EmptyText}" ActionText="{Binding EmptyAction}" Command="{Binding NewRuleCommand}" />
+  </DockPanel>
+</UserControl>
