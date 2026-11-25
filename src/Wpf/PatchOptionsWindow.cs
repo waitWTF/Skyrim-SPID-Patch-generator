@@ -289,6 +289,7 @@ public sealed class PatchOptionsWindow : Window
                 genderHint.Text = required == "Conflict" ? Loc.T("Incompatible parts: both female-only and male-only pieces are selected. Exclude one set before continuing.")
                     : required is "Female" or "Male" ? Loc.F($"{Loc.T(required)}-only parts detected. NPC sex is locked to {Loc.T(required)}.") + (previous != "Any" && previous != required ? Loc.T(" Your incompatible sex selection was corrected.") : "")
                     : config.Pieces.Where(piece => piece.Include).Any(piece => piece.SupportedGender == "Unknown") ? Loc.T("Some parts have unknown sex support. Check the outfit author's requirements; model paths cannot verify body or mesh compatibility.")
+                    : OutfitGenderPolicy.InformationalNote(config) is { } maleModelNote ? Loc.T(maleModelNote)
                     : Loc.T("Worn model paths are available for both sexes. Body and race compatibility still depend on the outfit.");
                 genderHint.Foreground = UiTheme.Brush(required == "Any" ? "MutedBrush" : "WarningBrush");
                 config.Gender = gender.SelectedItem?.ToString() ?? "Any";

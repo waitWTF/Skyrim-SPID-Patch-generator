@@ -287,10 +287,7 @@ public sealed class WearableScanService
                 if (addons.Count > 0 && addons.All(addonModels.ContainsKey))
                 {
                     piece.WornModels = addons.Select(id => addonModels[id]).ToList();
-                    var male = piece.WornModels.Any(model => !string.IsNullOrWhiteSpace(model.Male));
-                    var female = piece.WornModels.Any(model => !string.IsNullOrWhiteSpace(model.Female));
-                    piece.SupportedGender = male && female ? "Both" : female ? "Female" : male ? "Male" : "Unknown";
-                    piece.GenderEvidence = piece.SupportedGender == "Unknown" ? "No worn model paths found" : "Effective ArmorAddon third-person model paths";
+                    (piece.SupportedGender, piece.GenderEvidence) = OutfitGenderPolicy.Classify(piece.WornModels);
                 }
                 piece.MeshEvidence = OutfitMeshPolicy.Summary(piece, meshAssets);
                 if (piece.SupportedGender == "Unknown" && OutfitGenderPolicy.KnownRestriction(plugin.Plugin) is "Female" or "Male")

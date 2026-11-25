@@ -70,3 +70,50 @@ public sealed class SchemaVersionTests
         Assert.Equal(5, PatchInventoryService.ReadManifest(root).SchemaVersion);
     }
 }
+
+public sealed class SexInferenceTests
+{
+    private static WornModelPaths Model(string male, string female) => new(male, female, false, false);
+
+    [Fact]
+    public void MaleOnlyAddonIsWornByBothSexesWithANote()
+    {
+        var (gender, evidence) = OutfitGenderPolicy.Classify([Model(@"armor\robe_1.nif", "")]);
+        Assert.Equal("Both", gender);
+        Assert.Contains("Women will use the male model", evidence);
+    }
+
+    [Fact]
+    public void FemaleOnlyAddonBlocksMen()
+    {
+        Assert.Equal("Female", OutfitGenderPolicy.Classify([Model("", @"armor\dress_1.nif")]).Gender);
+        Assert.Equal("Female", OutfitGenderPolicy.Classify([Model(@"a\m.nif", @"a\f.nif"), Model("", @"a\veil.nif")]).Gender);
+        Assert.Equal("Both", OutfitGenderPolicy.Classify([Model(@"a\m.nif", @"a\f.nif")]).Gender);
+        Assert.Equal("Unknown", OutfitGenderPolicy.Classify([Model("", "")]).Gender);
+    }
+
+    [Fact]
+    public void PolicyNeverBlocksWomenForMaleOnlyModels()
+    {
+        var plugin = "UnisexRobe.esp";
+        var piece = new WearableRecord { Plugin = plugin, LocalId = 0x800, Name = "Robe", Slots = "Body", Include = true, WornModels = [Model(@"robe\m.nif", "")] };
+        piece.SupportedGender = OutfitGenderPolicy.Classify(piece.WornModels).Gender;
+        var config = new PluginPatchOptions { Source = new() { Plugin = plugin, Pieces = [piece] }, Pieces = [piece], Gender = "Female" };
+        Assert.Equal("Any", OutfitGenderPolicy.RequiredGender(config.Pieces));
+        Assert.Null(OutfitGenderPolicy.ValidationIssue(config));
+        Assert.NotNull(OutfitGenderPolicy.InformationalNote(config));
+        piece.SupportedGender = "Male"; // legacy value: still informational only
+        Assert.Null(OutfitGenderPolicy.ValidationIssue(config));
+    }
+
+    [Fact]
+    public void FemaleOnlyPartsStillRequireFemaleNpcs()
+    {
+        var piece = new WearableRecord { Plugin = "Dress.esp", LocalId = 0x800, Name = "Dress", Slots = "Body", Include = true, SupportedGender = "Female" };
+        var config = new PluginPatchOptions { Source = new() { Plugin = "Dress.esp", Pieces = [piece] }, Pieces = [piece], Gender = "Male" };
+        Assert.Equal("Female", OutfitGenderPolicy.RequiredGender(config.Pieces));
+        Assert.NotNull(OutfitGenderPolicy.ValidationIssue(config));
+        config.Gender = "Female";
+        Assert.Null(OutfitGenderPolicy.ValidationIssue(config));
+    }
+}
