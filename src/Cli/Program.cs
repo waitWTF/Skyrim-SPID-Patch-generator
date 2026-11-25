@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using WearableDistributor.Spid;
 
 namespace WearableDistributor.Cli;
 
@@ -22,7 +23,9 @@ public static class Program
             {
                 "version" or "--version" => Version(output),
                 "scan" => Scan(options, output, error),
-                "simulate" or "check" or "generate" or "demo" => Stub(command, error),
+                "check" => Check(options, output, error),
+                "simulate" => Simulate(options, output, error),
+                "generate" or "demo" => Stub(command, error),
                 _ => Unknown(command, error)
             };
         }
@@ -39,7 +42,9 @@ public static class Program
         Usage:
           sspg version
           sspg scan --data <Data folder> [--plugins <plugins.txt>] [--json <report.json>]
-          sspg simulate | check | generate | demo     (not yet implemented)
+          sspg check --distr <folder> [--spid 7.3|7.2|6.x] [--order AtoZ|ZtoA]
+          sspg simulate --distr <folder> --actors <actors.json> [--spid ...] [--order ...] [--json <result.json>]
+          sspg generate | demo     (not yet implemented)
 
         """;
 
@@ -75,6 +80,89 @@ public static class Program
             var path = Path.GetFullPath(json);
             if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
             File.WriteAllText(path, JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
+            output.WriteLine("Report: " + path);
+        }
+        return Ok;
+    }
+
+    private static SpidOptions? SpidSettings(CommandLine options, string command, TextWriter error)
+    {
+        if (!SpidOptions.TryParseVersion(options.Get("spid"), out var version))
+        {
+            error.WriteLine($"sspg {command}: unknown SPID version '{options.Get("spid")}'. Use 7.3, 7.2 or 6.x.");
+            return null;
+        }
+        var settings = SpidOptions.For(version);
+        switch (options.Get("order")?.ToLowerInvariant())
+        {
+            case null: break;
+            case "atoz": settings = settings with { CrossFileOrder = SpidCrossFileOrder.AtoZ }; break;
+            case "ztoa": settings = settings with { CrossFileOrder = SpidCrossFileOrder.ZtoA }; break;
+            default: error.WriteLine($"sspg {command}: --order must be AtoZ or ZtoA."); return null;
+        }
+        return settings;
+    }
+
+    private static string? DistrFolder(CommandLine options, string command, TextWriter error)
+    {
+        if (options.Get("distr") is not { Length: > 0 } argument) { error.WriteLine($"sspg {command}: --distr <folder> is required."); return null; }
+        var folder = Path.GetFullPath(argument);
+        if (!Directory.Exists(folder)) { error.WriteLine($"sspg {command}: folder not found: " + folder); return null; }
+        return folder;
+    }
+
+    private static int Check(CommandLine options, TextWriter output, TextWriter error)
+    {
+        if (DistrFolder(options, "check", error) is not { } folder || SpidSettings(options, "check", error) is not { } settings) return Usage;
+        var files = SpidFiles.Read(folder, settings).Select(f => SpidParser.ParseFile(f.Path, f.Content, settings)).ToList();
+        output.WriteLine($"SPID files in the order SPID {settings.Version.ToString().TrimStart('V').Replace('_', '.')} checks them ({settings.CrossFileOrder}):");
+        foreach (var (file, i) in files.Select((f, i) => (f, i + 1)))
+            output.WriteLine($"  {i}. {Path.GetFileName(file.Path)} ({file.Lines.Count} lines)");
+        var diagnostics = files.SelectMany(f => f.AllDiagnostics).OrderBy(d => d.SourceFile, StringComparer.Ordinal).ThenBy(d => d.LineNumber).ToList();
+        output.WriteLine(diagnostics.Count == 0 ? "No problems found in the syntax." : "Syntax notes:");
+        foreach (var diagnostic in diagnostics) output.WriteLine("  " + diagnostic);
+        var findings = SpidOptimizer.Analyze(files, settings);
+        if (findings.Count > 0) output.WriteLine("Suggestions:");
+        foreach (var finding in findings) output.WriteLine("  " + finding);
+        var errors = diagnostics.Count(d => d.Severity == SpidSeverity.Error);
+        output.WriteLine($"{errors} error(s), {diagnostics.Count(d => d.Severity == SpidSeverity.Warning)} warning(s), {findings.Count} suggestion(s).");
+        return errors > 0 ? Failure : Ok;
+    }
+
+    private static int Simulate(CommandLine options, TextWriter output, TextWriter error)
+    {
+        if (DistrFolder(options, "simulate", error) is not { } folder || SpidSettings(options, "simulate", error) is not { } settings) return Usage;
+        if (options.Get("actors") is not { Length: > 0 } actorsArgument) { error.WriteLine("sspg simulate: --actors <actors.json> is required."); return Usage; }
+        var actorsPath = Path.GetFullPath(actorsArgument);
+        if (!File.Exists(actorsPath)) { error.WriteLine("sspg simulate: actor file not found: " + actorsPath); return Failure; }
+        SpidActorJson.Loaded loaded;
+        try { loaded = SpidActorJson.Load(File.ReadAllText(actorsPath)); }
+        catch (JsonException ex) { error.WriteLine("sspg simulate: the actor file is not valid JSON: " + ex.Message); return Failure; }
+        var simulation = new SpidSimulator(settings, loaded.Resolver, loaded.CanWear).Simulate(SpidFiles.Read(folder, settings), loaded.Actors);
+        foreach (var result in simulation.Actors)
+        {
+            output.WriteLine(SpidSimulator.ActorName(result.Actor) + ":");
+            foreach (var outcome in result.Outcomes)
+                output.WriteLine($"  {SpidSimulator.Percent(outcome.Probability),9}  {(outcome.IsOriginal ? "keeps " : "")}{outcome.DisplayName}");
+            foreach (var item in result.Items)
+                output.WriteLine($"  {SpidSimulator.Percent(item.Probability),9}  {(item.OnDeath ? "on death: " : "item: ")}{item.DisplayName} x{item.Count}");
+            foreach (var line in result.Explanations) output.WriteLine("    " + line);
+        }
+        if (options.Get("json") is { Length: > 0 } json)
+        {
+            var path = Path.GetFullPath(json);
+            if (Path.GetDirectoryName(path) is { Length: > 0 } parent) Directory.CreateDirectory(parent);
+            var report = simulation.Actors.Select(r => new
+            {
+                Actor = SpidSimulator.ActorName(r.Actor),
+                MostLikely = r.MostLikely.DisplayName,
+                Outcomes = r.Outcomes.Select(o => new { o.DisplayName, Outfit = o.Outfit?.Text, o.IsOriginal, o.Probability, Lines = o.FromLines.Select(l => l.Location) }),
+                Lines = r.OutfitLines.Select(c => new { c.Line.Location, Line = SpidWriter.Write(c.Line), c.Chance, c.ReachProbability, c.WinProbability, c.CanWear }),
+                Items = r.Items.Select(i => new { i.DisplayName, i.Probability, Count = i.Count.ToString(), i.OnDeath }),
+                r.Explanations,
+                r.Approximate,
+            });
+            File.WriteAllText(path, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
             output.WriteLine("Report: " + path);
         }
         return Ok;

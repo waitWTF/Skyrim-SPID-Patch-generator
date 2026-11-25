@@ -24,8 +24,6 @@ public sealed class CliTests
     }
 
     [Theory]
-    [InlineData("simulate")]
-    [InlineData("check")]
     [InlineData("generate")]
     [InlineData("demo")]
     public void PlannedCommandsAreStubs(string command)
