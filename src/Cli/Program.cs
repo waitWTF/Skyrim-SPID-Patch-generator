@@ -22,6 +22,7 @@ public static class Program
             {
                 "version" or "--version" => Version(output),
                 "scan" => Scan(options, output, error),
+                "discover" => Discover(options, output, error),
                 "simulate" or "check" or "generate" or "demo" => Stub(command, error),
                 _ => Unknown(command, error)
             };
@@ -39,6 +40,8 @@ public static class Program
         Usage:
           sspg version
           sspg scan --data <Data folder> [--plugins <plugins.txt>] [--json <report.json>]
+          sspg scan --setup <number|best> [--plugins <plugins.txt>] [--json <report.json>]
+          sspg discover [--path <Data, game or MO2 folder>] [--json]
           sspg simulate | check | generate | demo     (not yet implemented)
 
         """;
@@ -53,13 +56,29 @@ public static class Program
 
     private static int Scan(CommandLine options, TextWriter output, TextWriter error)
     {
-        if (options.Get("data") is not { Length: > 0 } dataArgument) { error.WriteLine("sspg scan: --data <Data folder> is required."); return Usage; }
-        var data = Path.GetFullPath(dataArgument);
-        if (!Directory.Exists(data)) { error.WriteLine("sspg scan: Data folder not found: " + data); return Failure; }
         var plugins = options.Get("plugins") is { Length: > 0 } list ? Path.GetFullPath(list) : "";
-        var preferences = new AppPreferences { DataPath = data, PluginListPath = plugins };
-        var baseline = GameDataLocator.Find(data, plugins) ?? (GameDataLocator.IsGameData(data) ? data : null);
-        var result = new WearableScanService().Scan(data, preferences, baseline, new StageReporter(error), CancellationToken.None);
+        string data; string? baseline; WearableScanResult result;
+        if (options.Get("setup") is { Length: > 0 } setupArgument)
+        {
+            var candidates = GameSetupDiscovery.Discover(PlatformProbe.Current, FileSystem.Current).Where(c => c.IsUsable).ToList();
+            var index = setupArgument.Equals("best", StringComparison.OrdinalIgnoreCase) ? 1 : int.TryParse(setupArgument, out var n) ? n : 0;
+            if (index < 1 || index > candidates.Count) { error.WriteLine($"sspg scan: no usable setup number {setupArgument}. Run 'sspg discover'."); return Failure; }
+            var setup = candidates[index - 1];
+            error.WriteLine("… using " + setup.Label);
+            var view = VirtualDataBuilder.Build(setup, new CachedFileSystem());
+            data = view.GameDataPath; baseline = data;
+            result = new WearableScanService().Scan(view, new AppPreferences { DataPath = data, PluginListPath = plugins }, new StageReporter(error), CancellationToken.None);
+            if (plugins.Length == 0) plugins = view.PluginsTxt;
+        }
+        else
+        {
+            if (options.Get("data") is not { Length: > 0 } dataArgument) { error.WriteLine("sspg scan: --data <Data folder> or --setup <number> is required."); return Usage; }
+            data = Path.GetFullPath(dataArgument);
+            if (!Directory.Exists(data)) { error.WriteLine("sspg scan: Data folder not found: " + data); return Failure; }
+            var preferences = new AppPreferences { DataPath = data, PluginListPath = plugins };
+            baseline = GameDataLocator.Find(data, plugins) ?? (GameDataLocator.IsGameData(data) ? data : null);
+            result = new WearableScanService().Scan(data, preferences, baseline, new StageReporter(error), CancellationToken.None);
+        }
         var summary = new ScanSummary(
             data, baseline, plugins.Length > 0 ? plugins : null, result.HasProfileLoadOrder,
             result.LoadOrder.Count, result.Plugins.Count, result.Plugins.Count(p => !p.IsFiltered), result.Plugins.Count(p => p.IsFiltered),
@@ -77,6 +96,42 @@ public static class Program
             File.WriteAllText(path, JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
             output.WriteLine("Report: " + path);
         }
+        return Ok;
+    }
+
+    private static int Discover(CommandLine options, TextWriter output, TextWriter error)
+    {
+        var probe = PlatformProbe.Current;
+        var fileSystem = new CachedFileSystem();
+        IReadOnlyList<GameSetupCandidate> candidates;
+        if (options.Get("path") is { Length: > 0 } manual)
+        {
+            if (GameSetupDiscovery.Validate(manual, probe, fileSystem) is not { } chosen) { error.WriteLine("sspg discover: no Skyrim Special Edition Data, game or MO2 folder at " + Path.GetFullPath(manual)); return Failure; }
+            candidates = [chosen];
+        }
+        else candidates = GameSetupDiscovery.Discover(probe, fileSystem);
+        if (options.Has("json"))
+        {
+            output.WriteLine(JsonSerializer.Serialize(new { candidates, needsChoice = GameSetupDiscovery.NeedsUserChoice(candidates) },
+                new JsonSerializerOptions { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
+            return Ok;
+        }
+        if (candidates.Count == 0)
+        {
+            output.WriteLine("No Skyrim Special Edition setup was found. Run 'sspg discover --path <folder>' with your game, Data or Mod Organizer 2 folder.");
+            return Ok;
+        }
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            var c = candidates[i];
+            output.WriteLine($"{i + 1}. {c.Label}{(c.IsUsable ? "" : "  (game folder missing)")}  [score {c.Score}]");
+            if (c.Location.Length > 0) output.WriteLine("   Where:   " + c.Location);
+            if (c.DataPath.Length > 0) output.WriteLine("   Data:    " + c.DataPath);
+            if (c.PluginsTxt.Length > 0) output.WriteLine("   Plugins: " + c.PluginsTxt);
+            foreach (var line in c.Evidence) output.WriteLine("   + " + line);
+            foreach (var line in c.Warnings) output.WriteLine("   ! " + line);
+        }
+        if (GameSetupDiscovery.NeedsUserChoice(candidates)) output.WriteLine("The first two look equally likely. Pick one with 'sspg scan --setup <number>'.");
         return Ok;
     }
 
@@ -114,6 +169,10 @@ public sealed class CommandLine
     private readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
     public string? Error { get; private set; }
     public string? Get(string name) => values.GetValueOrDefault(name);
+    public bool Has(string name) => values.ContainsKey(name);
+
+    /// <summary>Options that may appear without a value.</summary>
+    private static readonly HashSet<string> Flags = new(["json"], StringComparer.OrdinalIgnoreCase);
 
     public static CommandLine Parse(IEnumerable<string> arguments)
     {
@@ -127,6 +186,7 @@ public sealed class CommandLine
             string value;
             if (name.IndexOf('=') is var equals and > 0) { value = name[(equals + 1)..]; name = name[..equals]; }
             else if (i + 1 < list.Count && !list[i + 1].StartsWith("--", StringComparison.Ordinal)) value = list[++i];
+            else if (Flags.Contains(name)) value = "";
             else { result.Error = $"Option '--{name}' needs a value."; return result; }
             result.values[name] = value;
         }
