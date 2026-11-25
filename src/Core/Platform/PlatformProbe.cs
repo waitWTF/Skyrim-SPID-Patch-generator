@@ -14,6 +14,24 @@ public interface IPlatformProbe
 
     /// <summary>Root folders of ready, fixed drives (Windows); empty elsewhere.</summary>
     IReadOnlyList<string> FixedDriveRoots();
+
+    /// <summary>Which host layout to probe (Wine bottles on macOS, Proton/Lutris/Bottles on Linux, native on Windows).</summary>
+    PlatformKind Kind => PlatformPaths.Current;
+
+    /// <summary>The user's home folder (<c>~</c>).</summary>
+    string HomeDirectory => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    /// <summary>Native Windows <c>%LOCALAPPDATA%</c>. Only meaningful when <see cref="Kind"/> is Windows.</summary>
+    string WindowsLocalAppData => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+    /// <summary>An environment variable such as <c>WINEPREFIX</c>, or null.</summary>
+    string? GetEnvironmentVariable(string name) => Environment.GetEnvironmentVariable(name);
+
+    /// <summary>Folders the user or the app already pointed at (saved Data, plugin list, the app's own folder). Searched upwards for portable MO2.</summary>
+    IReadOnlyList<string> ContextFolders => [Environment.CurrentDirectory, AppContext.BaseDirectory];
+
+    /// <summary>"Now", replaceable so tests get stable recency scores.</summary>
+    DateTime UtcNow => DateTime.UtcNow;
 }
 
 public static class PlatformProbe
