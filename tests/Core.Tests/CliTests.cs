@@ -25,12 +25,22 @@ public sealed class CliTests
 
     [Theory]
     [InlineData("generate")]
-    [InlineData("demo")]
     public void PlannedCommandsAreStubs(string command)
     {
         var (code, _, error) = Run(command);
         Assert.Equal(CliProgram.NotImplemented, code);
         Assert.Contains("not yet implemented", error);
+    }
+
+    [Fact]
+    public void DemoWritesAndClassifiesTheDemoGame()
+    {
+        var folder = Path.Combine(TestEnvironment.NewFolder(), "demo");
+        var (code, output, _) = Run("demo", "--out", folder);
+        Assert.Equal(CliProgram.Ok, code);
+        Assert.True(File.Exists(Path.Combine(folder, "ModOrganizer.ini")));
+        Assert.Contains("Matches demo expectations", output);
+        Assert.Equal(CliProgram.Usage, Run("demo").Code);
     }
 
     [Fact]

@@ -23,6 +23,8 @@ public sealed class WearableScanResult
     public List<string> PatchSearchRoots { get; } = [];
     public List<string> PatchFiles { get; } = [];
     public bool HasProfileLoadOrder { get; set; }
+    /// <summary>Raw NPC, leveled-list, race and form data for <see cref="NpcDatabase"/> (winning overrides).</summary>
+    public NpcSourceData NpcSource { get; set; } = new();
     public string CreateReport() => $"Skyrim SPID Patch Generator scan report — {DateTime.Now:g}\n" +
         $"Wearable plugins: {Plugins.Count}; eligible NPC bases: {Npcs.Count(npc => npc.CanReceiveWearables)}; target records: {Targets.Count}\n" +
         $"Load order: {(HasProfileLoadOrder ? "active profile list plus installed implicit masters/Creation Club" : "inferred dependency order; select a profile list for exact override priority")}\n\n" +
@@ -168,24 +170,34 @@ public sealed class WearableScanService
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         stage.Npcs[Form(npc.FormKey)] = npc.IsDeleted ? null : new NpcSnapshot(npc, name);
+                        stage.Source.Npcs[Form(npc.FormKey)] = npc.IsDeleted ? null : RawNpc.From(npc, name);
                     }
                     foreach (var race in mod.Races)
                     {
                         stage.Races[Form(race.FormKey)] = race.IsDeleted ? null : new RaceSnapshot(race);
+                        stage.Source.Races[Form(race.FormKey)] = race.IsDeleted ? null : RawRace.From(race);
                         Remember(race, "Race", "Race");
                     }
+                    foreach (var keyword in mod.Keywords) stage.Source.Remember(keyword, "Keyword");
                     foreach (var keyword in mod.Keywords) Remember(keyword, "Keyword", keyword.EditorID?.StartsWith("Job", StringComparison.OrdinalIgnoreCase) == true ? "Occupation" : "NPC type");
                     foreach (var faction in mod.Factions)
                     {
                         Remember(faction, "Faction", "Faction");
+                        stage.Source.Remember(faction, "Faction");
+                        stage.Source.Vendors[Form(faction.FormKey)] = !faction.IsDeleted && faction.Flags.HasFlag(Faction.FactionFlag.Vendor);
                         stage.Vendors[Form(faction.FormKey)] = faction.IsDeleted || !faction.Flags.HasFlag(Faction.FactionFlag.Vendor) || faction.MerchantContainer.FormKeyNullable is not { } chest || faction.VendorValues is null || faction.VendorValues.OnlyBuysStolenItems
                             ? null : new VendorSnapshot(faction.EditorID ?? "", Form(chest), Form(faction.VendorBuySellList.FormKeyNullable ?? FormKey.Null));
                     }
                     foreach (var container in mod.Containers)
                         stage.Containers[Form(container.FormKey)] = container.IsDeleted ? null : new MerchantTarget(container.FormKey.ModKey.FileName, container.FormKey.ID, container.EditorID ?? "", "");
                     foreach (var formList in mod.FormLists) stage.ListNames[Form(formList.FormKey)] = formList.IsDeleted ? null : formList.EditorID ?? "";
-                    foreach (var actorClass in mod.Classes) Remember(actorClass, "Class", "Occupation / class");
+                    foreach (var actorClass in mod.Classes) { Remember(actorClass, "Class", "Occupation / class"); stage.Source.Remember(actorClass, "Class"); }
+                    foreach (var style in mod.CombatStyles) stage.Source.Remember(style, "CombatStyle");
+                    foreach (var voice in mod.VoiceTypes) stage.Source.Remember(voice, "VoiceType");
+                    foreach (var outfit in mod.Outfits) stage.Source.Remember(outfit, "Outfit");
+                    foreach (var package in mod.Packages) stage.Source.Remember(package, "Package");
                     foreach (var package in mod.Packages) stage.Packages[Form(package.FormKey)] = package.IsDeleted ? null : package.EditorID ?? "";
+                    foreach (var list in mod.LeveledNpcs) stage.Source.Leveled[Form(list.FormKey)] = list.IsDeleted ? null : RawLeveledNpc.From(list);
                     foreach (var list in mod.LeveledNpcs)
                         stage.Leveled[Form(list.FormKey)] = list.IsDeleted ? null : (list.Entries ?? []).Where(entry => entry.Data is not null && !entry.Data.Reference.IsNull).Select(entry => Form(entry.Data!.Reference.FormKey)).ToList();
                     foreach (var reference in mod.EnumerateMajorRecords())
@@ -240,6 +252,7 @@ public sealed class WearableScanService
                 // Commit only after the entire plugin was parsed. A late parser error cannot leave partial winning overrides behind.
                 Apply(npcs, stage.Npcs); Apply(races, stage.Races); Apply(targets, stage.Targets); Apply(packages, stage.Packages);
                 Apply(placed, stage.Placed); Apply(quests, stage.Quests); Apply(leveled, stage.Leveled);
+                stage.Source.CommitTo(result.NpcSource);
                 Apply(containers, stage.Containers); Apply(vendorReferences, stage.VendorReferences); Apply(vendors, stage.Vendors); Apply(listNames, stage.ListNames);
                 if (string.IsNullOrWhiteSpace(validationIssue))
                 {
@@ -385,6 +398,9 @@ public sealed class WearableScanService
         if (inherited > 0) result.Diagnostics.Add($"{inherited} eligible NPC bases inherit inventory/outfit data. SkyPatcher default outfits on these bases need in-game verification; template owners are never broadened into the audience.");
         var variable = result.Npcs.Count(profile => profile.CanReceiveWearables && profile.Variants.Count > 1);
         if (variable > 0) result.Diagnostics.Add($"{variable} eligible NPC bases have multiple leveled-template outcomes. Role/race/sex selections include a base only when every possible outcome matches.");
+        result.NpcSource.LoadOrder = [.. result.LoadOrder];
+        foreach (var baseId in placed.Values) result.NpcSource.PlacedCounts[baseId] = result.NpcSource.PlacedCounts.GetValueOrDefault(baseId) + 1;
+        result.NpcSource.QuestReferenced = quests.Values.SelectMany(list => list).ToHashSet(StringComparer.OrdinalIgnoreCase);
         progress?.Report(new ScanProgress("Scan complete", order.Count, order.Count));
         return result;
 
@@ -542,6 +558,7 @@ public sealed class WearableScanService
         public Dictionary<string, string?> Placed { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<string>?> Quests { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<string>?> Leveled { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public NpcSourceStage Source { get; } = new();
     }
     private sealed record VendorSnapshot(string EditorId, string ContainerReference, string BuySellList);
     private sealed class RaceSnapshot(IRaceGetter race)

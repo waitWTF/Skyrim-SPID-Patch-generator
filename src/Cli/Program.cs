@@ -26,7 +26,8 @@ public static class Program
                 "discover" => Discover(options, output, error),
                 "check" => Check(options, output, error),
                 "simulate" => Simulate(options, output, error),
-                "generate" or "demo" => Stub(command, error),
+                "demo" => Demo(options, output, error),
+                "generate" => Stub(command, error),
                 _ => Unknown(command, error)
             };
         }
@@ -47,7 +48,8 @@ public static class Program
           sspg discover [--path <Data, game or MO2 folder>] [--json]
           sspg check --distr <folder> [--spid 7.3|7.2|6.x] [--order AtoZ|ZtoA]
           sspg simulate --distr <folder> --actors <actors.json> [--spid ...] [--order ...] [--json <result.json>]
-          sspg generate | demo     (not yet implemented)
+          sspg demo --out <folder>     (creates a synthetic test game, then scans and classifies it)
+          sspg generate     (not yet implemented)
 
         """;
 
@@ -220,6 +222,34 @@ public static class Program
             File.WriteAllText(path, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
             output.WriteLine("Report: " + path);
         }
+        return Ok;
+    }
+
+    private static int Demo(CommandLine options, TextWriter output, TextWriter error)
+    {
+        if (options.Get("out") is not { Length: > 0 } target) { error.WriteLine("sspg demo: --out <folder> is required."); return Usage; }
+        var game = DemoGameGenerator.Create(target);
+        output.WriteLine($"Demo game written to {game.Root}");
+        output.WriteLine($"  MO2 instance: {game.ModOrganizerIni}");
+        output.WriteLine($"  Game Data:    {game.DataPath}");
+        output.WriteLine($"  Profile:      {game.ProfilePath}");
+        output.WriteLine($"  Plugins:      {string.Join(", ", game.Plugins)}");
+        output.WriteLine($"  NPCs:         {game.NpcCount}");
+        if (options.Get("classify") is "false" or "no") return Ok;
+        var scan = new WearableScanService().Scan(game.ModsPath, game.ScanPreferences(), game.DataPath, null, CancellationToken.None);
+        var database = NpcDatabase.Build(scan.NpcSource, new NpcDatabaseOptions { ModOfPlugin = game.ModOf });
+        database.Classify();
+        var correct = game.Expected.Count(pair => database.Find(pair.Key) is { } npc && (pair.Value.Status switch
+        {
+            CategoryStatus.Auto => npc.Status == CategoryStatus.Auto && npc.CategoryId == pair.Value.CategoryId,
+            CategoryStatus.Suggested => npc.Status == CategoryStatus.Suggested && npc.SuggestedCategoryId == pair.Value.CategoryId,
+            _ => npc.Status == CategoryStatus.Uncategorized
+        }));
+        output.WriteLine($"  Classified:   {database.Records.Count(n => n.Status == CategoryStatus.Auto)} automatic, {database.Records.Count(n => n.Status == CategoryStatus.Suggested)} suggested, {database.Records.Count(n => n.Status == CategoryStatus.Uncategorized)} uncategorized");
+        output.WriteLine($"  Matches demo expectations: {correct}/{game.Expected.Count} ({(double)correct / Math.Max(1, game.Expected.Count):P1})");
+        var counts = database.CountByCategory();
+        foreach (var group in TaxonomyTree.Default.Groups.Where(g => counts.ContainsKey(g.Id)))
+            output.WriteLine($"    {group.DisplayName}: {counts[group.Id]}");
         return Ok;
     }
 
