@@ -1,0 +1,2 @@
+# Syntax-check output from check-syntax.sh (compiled against stubs). Never ship it.
+build/

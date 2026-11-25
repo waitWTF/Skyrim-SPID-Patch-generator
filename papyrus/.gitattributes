@@ -1,0 +1,3 @@
+# Keep script text stable across platforms (hashes.json normalises CRLF anyway).
+*.psc text eol=lf
+*.pex binary
