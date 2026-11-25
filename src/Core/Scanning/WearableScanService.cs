@@ -35,29 +35,44 @@ public sealed class WearableScanService
     private static readonly HashSet<string> AssetFolders = new([".git", "Backups", "_BuildBackups", "_BuildUpdates", "meshes", "textures", "sound", "sounds", "music", "scripts", "source", "interface", "strings", "grass", "shadersfx", "shadercache", "CalienteTools", "Nemesis_Engine", "Pandora_Engine", "animations"], StringComparer.OrdinalIgnoreCase);
 
     public WearableScanResult Scan(string root, AppPreferences preferences, string? baselineDataPath, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
+        => ScanCore(root, preferences, preferences.PluginListPath, baselineDataPath, null, progress, cancellationToken);
+
+    /// <summary>
+    /// Scans the virtual Data of a discovered setup (MO2 profile, Vortex deployment or plain Data). Plugins, INIs and
+    /// meshes are looked up through <paramref name="view"/>, so MO2 setups work without launching through MO2 (no USVFS).
+    /// The profile's plugins.txt is used unless <see cref="AppPreferences.PluginListPath"/> names another list.
+    /// </summary>
+    public WearableScanResult Scan(VirtualDataView view, AppPreferences preferences, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
+        => ScanCore(view.GameDataPath, preferences, string.IsNullOrWhiteSpace(preferences.PluginListPath) ? view.PluginsTxt : preferences.PluginListPath,
+            view.GameDataPath, view, progress, cancellationToken);
+
+    private WearableScanResult ScanCore(string root, AppPreferences preferences, string pluginList, string? baselineDataPath, VirtualDataView? view, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
         var result = new WearableScanResult { ScanRoot = root };
         progress?.Report(new ScanProgress("Finding installed plugins", 0, 0));
-        var discovered = EnumerateFiles(root, cancellationToken, result.Diagnostics).ToList();
-        var paths = SelectPluginPaths(root, discovered.Where(IsPluginFile), result.Diagnostics);
-        if (!string.IsNullOrWhiteSpace(preferences.BaseGameDataPath))
+        var discovered = view is null ? EnumerateFiles(root, cancellationToken, result.Diagnostics).ToList() : VirtualFiles(view);
+        var paths = view is null ? SelectPluginPaths(root, discovered.Where(IsPluginFile), result.Diagnostics)
+            : view.Plugins.Where(file => !DetectedPatchReader.IsGeneratedPlugin(file.FileName)).ToDictionary(file => file.FileName, file => file.AbsolutePath, StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(preferences.BaseGameDataPath) && view is null)
         {
             if (!GameDataLocator.IsGameData(preferences.BaseGameDataPath))
                 throw new DirectoryNotFoundException("The game Data folder override must contain Skyrim.esm. Select the actual game's Data folder in Settings; a mod folder or MO2 profiles folder is not sufficient.");
             baselineDataPath = preferences.BaseGameDataPath;
         }
-        else baselineDataPath = GameDataLocator.Find(root, preferences.PluginListPath, baselineDataPath);
+        else if (view is null) baselineDataPath = GameDataLocator.Find(root, pluginList, baselineDataPath);
         result.Diagnostics.Add($"Plugin scan folder: {root}");
         result.Diagnostics.Add($"Base game Data: {baselineDataPath ?? "not found"}");
-        result.Diagnostics.Add($"MO2 virtual filesystem: {(ScanLocationDiscovery.IsMo2Attached() ? "attached" : "not detected")}");
-        result.Diagnostics.Add($"Profile plugin list: {(string.IsNullOrWhiteSpace(preferences.PluginListPath) ? "not selected" : preferences.PluginListPath)}");
+        result.Diagnostics.Add(view is null ? $"MO2 virtual filesystem: {(ScanLocationDiscovery.IsMo2Attached() ? "attached" : "not detected")}"
+            : $"Virtual Data ({view.Kind}): {view.Layers.Count} layers, {view.Count} files, resolved without launching a mod manager");
+        if (view is not null) result.Diagnostics.AddRange(view.Warnings);
+        result.Diagnostics.Add($"Profile plugin list: {(string.IsNullOrWhiteSpace(pluginList) ? "not selected" : pluginList)}");
         if (!string.IsNullOrWhiteSpace(baselineDataPath) && Directory.Exists(baselineDataPath))
             foreach (var name in OfficialNames)
             {
                 if (!paths.ContainsKey(name) && FileSystem.Current.ResolveCaseInsensitive(baselineDataPath, name) is { } file && File.Exists(file)) paths[name] = file;
             }
         var implicitOrder = ReadImplicitPluginOrder(root, baselineDataPath, paths, result.Diagnostics);
-        if (!ScanLocationDiscovery.IsMo2Attached() && string.IsNullOrWhiteSpace(preferences.PluginListPath) && GameDataLocator.IsGameData(root) &&
+        if (view is null && !ScanLocationDiscovery.IsMo2Attached() && string.IsNullOrWhiteSpace(pluginList) && GameDataLocator.IsGameData(root) &&
             paths.Keys.All(name => WearableFilterService.IsOfficialContent(name) || implicitOrder.Contains(name, StringComparer.OrdinalIgnoreCase) || DetectedPatchReader.IsGeneratedPlugin(name)))
         {
             var staging = ScanLocationDiscovery.FindVortexStagingRoots(preferences).FirstOrDefault(candidate =>
@@ -75,12 +90,13 @@ public sealed class WearableScanService
         result.PatchSearchRoots.AddRange(ScanLocationDiscovery.Discover(preferences, baselineDataPath).Select(location => location.ModLibraryPath).Where(path => !string.IsNullOrWhiteSpace(path)));
         result.PatchSearchRoots.Add(root); result.PatchSearchRoots.Add(result.ScanRoot);
         if (!string.IsNullOrWhiteSpace(baselineDataPath)) result.PatchSearchRoots.Add(baselineDataPath);
+        if (view is not null) result.PatchSearchRoots.AddRange(discovered.Where(DetectedPatchReader.IsGeneratedFile));
         result.PatchFiles.AddRange(PatchFileDiscovery.Find(result.PatchSearchRoots.Concat(preferences.PatchSearchFiles), cancellationToken));
         if (!paths.ContainsKey("Skyrim.esm"))
             throw new FileNotFoundException("Skyrim.esm was not found. Scan the game's Data folder through MO2, or set the game Data folder override in Settings to the folder containing Skyrim.esm. The profile's plugins.txt normally omits this implicit master; do not add it manually or disable master validation.");
-        var order = ReadProfilePluginOrder(preferences.PluginListPath, result.Diagnostics);
+        var order = ReadProfilePluginOrder(pluginList, result.Diagnostics);
         order.RemoveAll(DetectedPatchReader.IsGeneratedPlugin);
-        result.HasProfileLoadOrder = !string.IsNullOrWhiteSpace(preferences.PluginListPath);
+        result.HasProfileLoadOrder = !string.IsNullOrWhiteSpace(pluginList);
         if (result.HasProfileLoadOrder)
         {
             foreach (var missing in order.Where(name => !paths.ContainsKey(name))) { Diagnostics.Write(DiagnosticEvent.MissingActivePlugin, level: DiagnosticLevel.Warning); result.Diagnostics.Add($"Missing active plugin: {missing}. Its records cannot be used until the scan folder contains it."); }
@@ -266,7 +282,7 @@ public sealed class WearableScanService
             if (outfitItems.TryGetValue(suppliedId, out var items)) foreach (var item in items) suppliedQueue.Enqueue(item);
         }
         progress?.Report(new ScanProgress("Checking worn meshes in loose files and archives", done, order.Count));
-        var meshAssets = new MeshAssetIndex(baselineDataPath ?? result.ScanRoot, GameDataLocator.IsGameData(result.ScanRoot));
+        var meshAssets = view is not null ? new MeshAssetIndex(view) : new MeshAssetIndex(baselineDataPath ?? result.ScanRoot, GameDataLocator.IsGameData(result.ScanRoot));
         meshAssets.RefreshArchives(cancellationToken);
         foreach (var plugin in result.Plugins)
         {
@@ -501,6 +517,11 @@ public sealed class WearableScanService
             }
         }
     }
+    /// <summary>The virtual-Data equivalent of <see cref="EnumerateFiles"/>: INIs, generated files and root plugins outside asset folders.</summary>
+    private static List<string> VirtualFiles(VirtualDataView view) => view.Files
+        .Where(file => !AssetFolders.Contains(file.RelativePath.Split('/')[0]) || file.IsAtRoot)
+        .Where(file => file.IsPlugin || DetectedPatchReader.IsGeneratedFile(file.AbsolutePath) || Path.GetExtension(file.FileName).Equals(".ini", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(file => file.RelativePath, StringComparer.OrdinalIgnoreCase).Select(file => file.AbsolutePath).ToList();
     private static string ReadText(string path, List<string> diagnostics) { try { return File.ReadAllText(path); } catch (Exception ex) { Diagnostics.Write(DiagnosticEvent.IniReadFailed, ex, DiagnosticLevel.Warning); diagnostics.Add($"Cannot read INI {path}: {ex.Message}"); return ""; } }
     private static bool IsTestEditorId(string editorId) => System.Text.RegularExpressions.Regex.IsMatch(
         NpcTargetingService.Humanize(editorId), @"(^|\W)(?:test|testing|dummy|dev)(?:\W|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);

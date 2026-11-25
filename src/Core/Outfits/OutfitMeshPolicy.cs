@@ -10,6 +10,7 @@ public sealed record WornModelPaths(string Male, string Female, bool MaleWeights
 public sealed class MeshAssetIndex
 {
     private readonly string root;
+    private readonly VirtualDataView? view;
     private readonly HashSet<string> archived = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (long Length, long Modified)> archiveVersions = new(StringComparer.OrdinalIgnoreCase);
     private bool complete;
@@ -19,6 +20,9 @@ public sealed class MeshAssetIndex
         root = Path.GetFullPath(dataRoot);
         CanConfirmMissing = canConfirmMissing;
     }
+
+    /// <summary>Looks loose files and root archives up in a virtual Data (MO2 profile without USVFS, Vortex, plain).</summary>
+    public MeshAssetIndex(VirtualDataView view, bool canConfirmMissing = true) : this(view.GameDataPath, canConfirmMissing) => this.view = view;
 
     /// <summary>
     /// Game-relative mesh key with forward slashes (<c>meshes/armor/x.nif</c>), the internal form on every OS.
@@ -40,7 +44,9 @@ public sealed class MeshAssetIndex
         var versions = new Dictionary<string, (long, long)>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            foreach (var path in Directory.EnumerateFiles(root, "*.bsa", SearchOption.TopDirectoryOnly))
+            if (view is not null)
+                foreach (var archive in view.EnumerateFiles("*.bsa")) versions[archive.AbsolutePath] = (archive.Length, archive.LastWriteUtc.Ticks);
+            else foreach (var path in Directory.EnumerateFiles(root, "*.bsa", SearchOption.TopDirectoryOnly))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var info = new FileInfo(path); versions[path] = (info.Length, info.LastWriteTimeUtc.Ticks);
@@ -78,7 +84,11 @@ public sealed class MeshAssetIndex
         if (relative is null) return "Invalid";
         try
         {
-            if (FileSystem.Current.ResolveCaseInsensitive(root, relative) is { } full && File.Exists(full)) return new FileInfo(full).Length > 0 ? "Loose" : "Empty";
+            if (view is not null)
+            {
+                if (view.Resolve(relative) is { } file) return file.Length > 0 ? "Loose" : "Empty";
+            }
+            else if (FileSystem.Current.ResolveCaseInsensitive(root, relative) is { } full && File.Exists(full)) return new FileInfo(full).Length > 0 ? "Loose" : "Empty";
             // Archives may be enabled through plugin names or custom INI settings. Finding a path
             // establishes a potential source; it does not prove archive activation or NIF integrity.
             if (archived.Contains(relative)) return "Archive";
@@ -92,6 +102,7 @@ public sealed class MeshAssetIndex
         if (Normalize(path) is not { } relative) return false;
         try
         {
+            if (view is not null) return view.Resolve("meshes/" + relative) is { Length: > 0 };
             return FileSystem.Current.ResolveCaseInsensitive(root, "meshes/" + relative) is { } wrong && File.Exists(wrong) && new FileInfo(wrong).Length > 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
