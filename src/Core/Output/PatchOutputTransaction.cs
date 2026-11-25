@@ -238,10 +238,18 @@ internal static class PatchOutputTransaction
         // are normal files; junctions/symlinks can redirect writes outside the output.
         for (var current = path; !string.IsNullOrWhiteSpace(current); current = Path.GetDirectoryName(current))
         {
+            if (IsOperatingSystemLink(current)) continue;
             if ((File.Exists(current) || Directory.Exists(current)) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
                 throw new IOException($"The output path passes through a symbolic link or junction: {current}. Choose a regular output mod folder.");
         }
     }
+
+    // macOS ships /var, /tmp and /etc as symlinks into /private. They are part of the OS layout,
+    // not a user redirect, so they must not block output (or temp/test folders) below them.
+    private static readonly string[] MacSystemLinks = ["/var", "/tmp", "/etc"];
+    internal static bool IsOperatingSystemLink(string path) => OperatingSystem.IsMacOS() &&
+        MacSystemLinks.Contains(Path.TrimEndingDirectorySeparator(path), StringComparer.Ordinal) &&
+        new FileInfo(path).LinkTarget is { } target && target.TrimStart('/').StartsWith("private/", StringComparison.Ordinal);
 
     private static string HashFile(string path) { using var stream = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(stream)); }
     private static string? LatestBackup(string root) => Directory.Exists(BackupRootFor(root))
