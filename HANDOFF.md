@@ -52,4 +52,4 @@ foreach ($b in "ws1-discovery","ws2-spid-engine","ws3-npc-taxonomy-demo","ws4-sa
 git remote remove origin   # the bundle is not a real remote
 dotnet test SkyrimSpidPatchGenerator.sln
 ```
-Then open Claude Code in that folder and say: *"Read HANDOFF.md and conversation-export.md, then continue with the next steps."*
+Then open Claude Code in that folder and say: *"Read HANDOFF.md (and the conversation in conversation-export.zip if needed), then continue with the next steps."*
