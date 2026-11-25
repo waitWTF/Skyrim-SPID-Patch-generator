@@ -1,0 +1,115 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:WearableDistributor.Desktop.Localization"
+        xmlns:c="using:WearableDistributor.Desktop.Controls"
+        xmlns:vm="using:WearableDistributor.Desktop.ViewModels"
+        xmlns:d="using:WearableDistributor.Desktop.Dialogs"
+        x:Class="WearableDistributor.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Skyrim SPID Patch Generator" Icon="avares://SkyrimSPIDPatchGenerator.Desktop/assets/AppIcon.png"
+        Width="1240" Height="820" MinWidth="1000" MinHeight="660" WindowStartupLocation="CenterScreen">
+  <Panel>
+    <!-- Shell (PLAN §10.2) -->
+    <Grid Name="Shell" ColumnDefinitions="210,*" IsVisible="{Binding IsShellVisible}" IsEnabled="{Binding !Dialog.IsOpen}">
+      <!-- Sidebar -->
+      <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+        <DockPanel Margin="16,24,16,16">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,18" Spacing="10">
+            <Image Source="avares://SkyrimSPIDPatchGenerator.Desktop/assets/AppIcon.png" Width="35" Height="35" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="SKYRIM SPID" FontWeight="Bold" FontSize="{DynamicResource FontSizeBrand}" />
+              <TextBlock Text="PATCH GENERATOR" Classes="overline" FontWeight="SemiBold" />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource SpaceS}">
+            <Border Classes="raised" AutomationProperties.Name="{l:Tr 'Build summary'}">
+              <StackPanel Spacing="{DynamicResource SpaceXs}">
+                <TextBlock Text="{Binding SummaryTitle}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SummaryText}" Classes="caption" />
+              </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding AppVersion}" Classes="caption" FontSize="{DynamicResource FontSizeOverline}" Margin="4,0,0,0" />
+          </StackPanel>
+          <ItemsControl Name="NavList" ItemsSource="{Binding NavItems}" AutomationProperties.Name="{l:Tr 'Pages'}"
+                        KeyboardNavigation.TabNavigation="Once">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:NavItemViewModel">
+                <RadioButton Classes="sidebar" GroupName="MainNavigation" IsChecked="{Binding IsSelected}"
+                             AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Hint}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Hint}" FontSize="{DynamicResource FontSizeOverline}" TextWrapping="Wrap" Margin="0,3,0,0" Opacity="0.85" />
+                  </StackPanel>
+                </RadioButton>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </DockPanel>
+      </Border>
+
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+        <!-- Header: build switcher placeholder · setup label · Scan -->
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,14">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="{l:Tr 'Scan'}" Command="{Binding ScanCommand}" Padding="17,9"
+                    AutomationProperties.Name="{l:Tr 'Scan my mods'}" ToolTip.Tip="{l:Tr 'Read your mods again. Nothing in your game or mods is changed.'}" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceS}" VerticalAlignment="Center">
+              <TextBlock Text="{l:Tr 'Build:'}" VerticalAlignment="Center" Classes="muted" />
+              <ComboBox ItemsSource="{Binding Builds}" SelectedItem="{Binding SelectedBuild}" MinWidth="160"
+                        AutomationProperties.Name="{l:Tr 'Current build'}" />
+              <TextBlock Text="·" VerticalAlignment="Center" Classes="muted" />
+              <TextBlock Text="{Binding SetupLabel}" VerticalAlignment="Center" Classes="muted" TextTrimming="CharacterEllipsis" MaxWidth="460" />
+              <Button Classes="link" Content="{l:Tr 'Change'}" Command="{Binding ShowOnboardingCommand}" VerticalAlignment="Center"
+                      AutomationProperties.Name="{l:Tr 'Change where your game is'}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Content host -->
+        <ContentControl Grid.Row="1" Name="PageHost" Content="{Binding CurrentPage}" Padding="{DynamicResource PagePadding}"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+        <!-- Status bar: loading icon + thin progress + status text, one primary action -->
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="24,10">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="primary" Content="{l:Tr 'Check &amp; save'}" Command="{Binding CheckAndSaveCommand}"
+                    AutomationProperties.Name="{l:Tr 'Check &amp; save'}" Padding="18,9" />
+            <c:LoadingIcon DockPanel.Dock="Left" Width="24" Height="24" Margin="0,0,10,0" IsVisible="{Binding IsBusy}" />
+            <ProgressBar DockPanel.Dock="Left" Width="120" Minimum="0" Maximum="100" Value="{Binding Progress}" Margin="0,0,12,0"
+                         VerticalAlignment="Center" IsVisible="{Binding IsBusy}" AutomationProperties.Name="{l:Tr 'Progress'}" />
+            <TextBlock Name="StatusLine" Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <!-- First run (PLAN §10.3) -->
+    <ContentControl Name="OnboardingHost" Content="{Binding Onboarding}" IsVisible="{Binding IsOnboarding}" IsEnabled="{Binding !Dialog.IsOpen}" />
+
+    <!-- In-window dialog (replaces MessageBox) -->
+    <Panel Name="DialogLayer" Background="{DynamicResource OverlayBrush}" IsVisible="{Binding Dialog.IsOpen}">
+      <Border Classes="card" MaxWidth="500" MinWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center"
+              BoxShadow="0 12 40 0 #80000000" KeyboardNavigation.TabNavigation="Cycle"
+              AutomationProperties.Name="{Binding Dialog.Current.Title, FallbackValue=''}">
+        <StackPanel Spacing="{DynamicResource SpaceM}">
+          <c:NoticeCard Severity="{Binding Dialog.SeverityValue}" IsVisible="{Binding Dialog.HasSeverity}" Margin="0"
+                        Title="{Binding Dialog.Current.Title, FallbackValue=''}" Background="Transparent" BorderBrush="Transparent" Name="DialogSeverity" />
+          <TextBlock Classes="section-header" Text="{Binding Dialog.Current.Title, FallbackValue=''}" IsVisible="{Binding !Dialog.HasSeverity}" Margin="0" />
+          <TextBlock Classes="body" Text="{Binding Dialog.Current.Message, FallbackValue=''}" />
+          <ItemsControl Name="DialogButtons" ItemsSource="{Binding Dialog.Current.Buttons, FallbackValue={x:Null}}" HorizontalAlignment="Right">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceS}" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="d:DialogButton">
+                <Button Content="{Binding Label}" Classes.primary="{Binding IsPrimary}" Tag="{Binding}" Click="OnDialogButtonClick"
+                        AutomationProperties.Name="{Binding Label}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </Panel>
+  </Panel>
+</Window>

@@ -1,0 +1,15 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:WearableDistributor.Desktop"
+             x:Class="WearableDistributor.Desktop.App"
+             Name="Skyrim SPID Patch Generator"
+             RequestedThemeVariant="Dark">
+  <Application.DataTemplates>
+    <local:ViewLocator />
+  </Application.DataTemplates>
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://SkyrimSPIDPatchGenerator.Desktop/Themes/AppTheme.axaml" />
+    <StyleInclude Source="avares://SkyrimSPIDPatchGenerator.Desktop/Themes/Controls.axaml" />
+  </Application.Styles>
+</Application>

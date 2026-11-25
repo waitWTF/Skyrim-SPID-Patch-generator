@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:WearableDistributor.Desktop.Localization"
+             xmlns:c="using:WearableDistributor.Desktop.Controls"
+             xmlns:w="using:WearableDistributor"
+             xmlns:vm="using:WearableDistributor.Desktop.ViewModels"
+             x:Class="WearableDistributor.Desktop.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource GapBelowL}">
+      <TextBlock Classes="page-title" Text="{Binding Title}" />
+      <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
+    </StackPanel>
+    <StackPanel Spacing="{DynamicResource SpaceL}" MaxWidth="640" HorizontalAlignment="Left">
+      <c:Card Header="{l:Tr 'Text size'}">
+        <StackPanel Spacing="{DynamicResource SpaceS}">
+          <TextBlock Classes="caption" Text="{l:Tr 'Makes every text in the app bigger or smaller.'}" />
+          <ComboBox ItemsSource="{Binding TextSizes}" SelectedItem="{Binding SelectedTextSize}" MinWidth="160"
+                    AutomationProperties.Name="{l:Tr 'Text size'}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:TextSizeOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+      </c:Card>
+      <c:Card Header="{l:Tr 'Language'}">
+        <StackPanel Spacing="{DynamicResource SpaceS}">
+          <TextBlock Classes="caption" Text="{Binding LanguageNote}" />
+          <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" MinWidth="260"
+                    AutomationProperties.Name="{l:Tr 'Language'}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="w:LanguageOption"><TextBlock Text="{Binding Name}" /></DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+      </c:Card>
+    </StackPanel>
+  </DockPanel>
+</UserControl>
