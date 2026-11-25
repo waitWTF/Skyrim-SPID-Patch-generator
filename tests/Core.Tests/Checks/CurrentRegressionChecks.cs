@@ -194,7 +194,7 @@ public static class CurrentRegressionChecks
             var file=Path.Combine(path,"settings.json");PreferencesService.Save(file,prefs);var loaded=PreferencesService.Load(file).DistributionSettings[cfg.Source.Plugin];Require(!loaded.DistributeToNpcs && loaded.MerchantCategories.Single()==MerchantStockService.Clothing && loaded.PartChoices[1].Mode=="Optional" && loaded.PartChoices[1].Chance==80,"Saved settings retained");
         });
         Scenario("Privacy-safe error reports exclude supplied exception text and paths", path => {
-            var assembly=typeof(App).Assembly;var log=assembly.GetType("WearableDistributor.SupportLog")!;
+            var assembly=typeof(PatchGenerator).Assembly;var log=assembly.GetType("WearableDistributor.SupportLog")!;
             var eventType=assembly.GetType("WearableDistributor.DiagnosticEvent")!;var levelType=assembly.GetType("WearableDistributor.DiagnosticLevel")!;
             var marker="PRIVATE-TEST-MARKER C:\\Users\\NeverRecordThis\\mods\\SecretMod.esp";
             var method=log.GetMethod("Record",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;

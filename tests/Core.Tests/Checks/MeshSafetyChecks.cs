@@ -51,7 +51,7 @@ public static class MeshSafetyChecks
         cfg.MerchantCategories.Clear(); cfg.Gender = "Any";
         var staging = new MeshAssetIndex(root, false); staging.RefreshArchives();
         Check(staging.Status("absent.nif") == "Unknown", "A staging scan cannot prove files absent from a runtime virtual Data");
-        Check(MeshAssetIndex.Normalize("../outside.nif") is null && MeshAssetIndex.Normalize("C:\\outside.nif") is null && MeshAssetIndex.Normalize("meshes\\test\\body_1.nif") == "meshes\\test\\body_1.nif", "Mesh paths are normalized and traversal/absolute paths rejected");
+        Check(MeshAssetIndex.Normalize("../outside.nif") is null && MeshAssetIndex.Normalize("C:\\outside.nif") is null && MeshAssetIndex.Normalize("meshes\\test\\body_1.nif") == "meshes/test/body_1.nif" && MeshAssetIndex.Normalize("/abs.nif") is null, "Mesh paths are normalized to forward slashes and traversal/absolute paths rejected");
         var badArchive = Path.Combine(root, "Corrupt.bsa"); File.WriteAllBytes(badArchive, [0, 1, 2, 3]); assets.RefreshArchives();
         Check(assets.Status("absent.nif") == "Unknown", "Unreadable archives produce uncertainty rather than false missing-file claims");
         File.Delete(badArchive); assets.RefreshArchives();

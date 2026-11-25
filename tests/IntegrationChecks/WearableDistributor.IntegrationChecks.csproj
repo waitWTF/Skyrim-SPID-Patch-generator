@@ -1,12 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows-only console runner (WPF language-UI checks). The synthetic checks are shared with
+       tests/Core.Tests, which runs them under xUnit on every OS. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Core.Tests\Checks\*.cs" Link="Checks\%(Filename)%(Extension)" />
+    <Compile Include="..\Core.Tests\Audits\*.cs" Link="Audits\%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Wpf\WearableDistributor.csproj" />
   </ItemGroup>

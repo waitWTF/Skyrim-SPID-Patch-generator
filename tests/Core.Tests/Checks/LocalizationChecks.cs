@@ -4,7 +4,6 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using System.Windows.Data;
 using WearableDistributor;
 
 public static class LocalizationChecks
@@ -64,7 +63,6 @@ public static class LocalizationChecks
                     }
                 }
                 Check(true, code + " translated format templates retain their argument counts and format safely");
-                Check(ReferenceEquals(LocUi.ChoiceTextConverter.ConvertBack("translated", typeof(string), null!, Loc.Culture), Binding.DoNothing), code + " display converter cannot overwrite stored enum values");
                 var saved = new AppPreferences { Language = code, DistributionSettings = new() { [source.Plugin] = new() { Gender = "Female", PartChoices = [new(source.Pieces[0].FormId, "Required", 50)] } } };
                 var path = Path.Combine(parent, "localization", code, "settings.json");
                 PreferencesService.Save(path, saved);
