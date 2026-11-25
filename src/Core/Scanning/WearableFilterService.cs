@@ -113,8 +113,9 @@ public static class WearableFilterService
     {
         foreach (var raw in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
-            var match = Regex.Match(raw.Split(';', 2)[0].Trim(), @"^(?:Outfit|Item)\s*=\s*([a-z_][a-z0-9_]*)\s*(?:\||$)", RegexOptions.IgnoreCase);
-            if (match.Success && !match.Groups[1].Value.Equals("NONE", StringComparison.OrdinalIgnoreCase)) yield return match.Groups[1].Value;
+            if (SuppliedOperand(raw.Split(';', 2)[0].Trim()) is { Kind: Spid.SpidFormRefKind.EditorId } form &&
+                Regex.IsMatch(form.Text, @"^[a-z_][a-z0-9_]*$", RegexOptions.IgnoreCase) &&
+                !form.Text.Equals("NONE", StringComparison.OrdinalIgnoreCase)) yield return form.Text;
         }
     }
 
@@ -123,14 +124,28 @@ public static class WearableFilterService
     {
         foreach (var raw in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
+            // Inline ';' text is tolerated here (also SkyPatcher files), unlike SPID itself.
             var line = raw.Split(';', 2)[0].Trim();
-            var spid = Regex.Match(line, @"^(?:Outfit|Item)\s*=\s*(0x[0-9a-f]+)~([^|]+)", RegexOptions.IgnoreCase);
-            if (spid.Success) yield return Normalize(spid.Groups[1].Value, spid.Groups[2].Value.Trim());
+            // The ID is taken as written (load-order byte kept) so results stay identical to the former reader.
+            if (SuppliedOperand(line) is { Kind: Spid.SpidFormRefKind.FormIdPlugin } spid &&
+                line[(line.IndexOf('=') + 1)..].TrimStart() is var value &&
+                Regex.IsMatch(value[..Math.Max(0, value.IndexOf('~'))], "^0x[0-9a-f]+$", RegexOptions.IgnoreCase))
+                yield return Normalize(value[..value.IndexOf('~')], spid.Plugin.Trim());
             // SkyPatcher uses colons between operations and plugin|localID for record operands.
             foreach (Match match in Regex.Matches(line, @"(?:^|:)\s*(?:outfitDefault|outfitSleep|addToOutfits|addToLLs|addToContainers)\s*=\s*([^|:]+[.]es[mpl])\|(?:0x)?([0-9a-f]+)(?:[~,:]|$)", RegexOptions.IgnoreCase))
                 yield return Normalize("0x" + match.Groups[2].Value, match.Groups[1].Value.Trim());
         }
         static string Normalize(string hex, string plugin) => uint.TryParse(hex[2..], System.Globalization.NumberStyles.HexNumber, null, out var id) ? $"0x{id:X6}~{plugin}" : hex + "~" + plugin;
+    }
+
+    /// <summary>The distributed form of an <c>Outfit</c>/<c>Item</c> line (key matched case-insensitively, as before), via the SPID parser.</summary>
+    private static Spid.SpidFormRef? SuppliedOperand(string line)
+    {
+        var equals = line.IndexOf('=');
+        if (equals <= 0) return null;
+        var key = line[..equals].Trim();
+        if (!key.Equals("Outfit", StringComparison.OrdinalIgnoreCase) && !key.Equals("Item", StringComparison.OrdinalIgnoreCase)) return null;
+        return Spid.SpidParser.ParseLine(line)?.Target;
     }
 
 
