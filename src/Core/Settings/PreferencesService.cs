@@ -39,10 +39,7 @@ public static class PreferencesService
         value.AdditionalExclusions = (value.AdditionalExclusions ?? []).Where(term => !string.IsNullOrWhiteSpace(term)).Select(term => term.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         value.DistributionSettings = NormalizeSettings(value.DistributionSettings);
         value.DistributionPresets = NormalizeSettings(value.DistributionPresets);
-        if (value.DistributionSettings.Values.Any(settings => settings.MerchantCategories.Count > 0)) value.SchemaVersion = 3;
-        if (value.DistributionSettings.Values.Concat(value.DistributionPresets.Values).Any(settings => !settings.DistributeToNpcs)) value.SchemaVersion = 4;
-        value.SchemaVersion = value.DistributionSettings.Values.Concat(value.DistributionPresets.Values).Any(s => s.MatchVariants) ? 6 : 5;
-        if (value.DistributionSettings.Values.Any(s => !string.IsNullOrWhiteSpace(s.WardrobeName))) value.SchemaVersion = 7;
+        value.SchemaVersion = SchemaVersions.ForPreferences(value);
         return value;
     }
 

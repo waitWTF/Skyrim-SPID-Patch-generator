@@ -94,7 +94,7 @@ public sealed class FileSystemTests
         Directory.CreateDirectory(Path.Combine(data, "Meshes", "Test"));
         File.WriteAllBytes(Path.Combine(data, "Meshes", "Test", "Robe.nif"), [1, 2]);
         var index = new MeshAssetIndex(data);
-        index.RefreshArchives();
+        index.RefreshArchives(TestContext.Current.CancellationToken);
         Assert.Equal("Loose", index.Status(@"test\robe.nif"));
         Assert.Equal("Missing", index.Status("test/other.nif"));
     }

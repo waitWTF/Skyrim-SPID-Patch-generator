@@ -210,11 +210,9 @@ public static class PatchGenerator
             replacedNumericIds.UnionWith(outputMod.Outfits.Where(outfit => activeOutfitIds.Contains(outfit.EditorID ?? "")).Select(outfit => outfit.FormKey.ID));
             var mergedLines = MergeIni(existingIniLines, lines, replacingKeys, replacedNumericIds, useSkyPatcher);
             var existingManifest = previousManifest;
-            if (generatedEntries.Any(entry => entry.MerchantStock.Count > 0)) existingManifest.SchemaVersion = 3;
-            if (generatedEntries.Concat(previousManifest.Entries).Any(entry => !entry.DistributeToNpcs)) existingManifest.SchemaVersion = 4;
             foreach (var entry in generatedEntries)
                 entry.RequiredMasters = entry.RequiredMasters.Concat(entry.MerchantStock.SelectMany(rule => new[] { rule.ContainerPlugin, rule.ItemPlugin })).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-            existingManifest.SchemaVersion = generatedEntries.Concat(previousManifest.Entries).Any(e => e.MatchVariants) ? 6 : 5;
+            existingManifest.SchemaVersion = SchemaVersions.ForManifest(generatedEntries.Concat(previousManifest.Entries));
             existingManifest.Framework = useSkyPatcher ? "SkyPatcher" : "SPID";
             existingManifest.OutputPlugin = OutputPluginName;
             existingManifest.DistributionPath = relativeIniPath;

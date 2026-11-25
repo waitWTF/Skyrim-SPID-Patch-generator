@@ -110,7 +110,7 @@ public static class WardrobePools
             }
         }
         foreach (var old in mod.Outfits.Where(o => o.EditorID?.StartsWith(Marker, StringComparison.Ordinal) == true && !livePoolIds.Contains(o.EditorID)).ToList()) mod.Outfits.Remove(old);
-        if (groups.Count > 0) manifest.SchemaVersion = 7;
+        if (groups.Count > 0) manifest.SchemaVersion = Math.Max(manifest.SchemaVersion, SchemaVersions.Wardrobes);
         return kept;
     }
     private static bool ReferencesPool(string line, HashSet<uint> ids)
