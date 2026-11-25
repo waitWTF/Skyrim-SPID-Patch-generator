@@ -116,8 +116,7 @@ public static class DetectedPatchReader
             var health = pluginIssue is not null ? "Missing / unreadable ESP" : metadataIncomplete ? "Inventory needs review" : !present ? "Missing outfit / parts" : !hasRules ? "Rules need review" : "Files found";
             if (managedHealth?.TryGetValue(entry, out var checkedHealth) == true) health = checkedHealth.Status == "Ready" ? "Files found" : checkedHealth.Status;
             var checkedExplanation = managedHealth?.GetValueOrDefault(entry)?.Explanation ?? "";
-            result.Add(new(root, pluginFile, entry, present, managed, health, checkedExplanation + " " + pluginIssue ?? (metadataIncomplete ? "Incomplete inventory metadata; inspection is read-only. " : "") + (present ? "Source equipment is linked by the generated ESP. " : "Inventory entry does not match source equipment in the generated ESP. ") +
-                (hasRules ? "Distribution file is present. " : "A matching distribution rule could not be confirmed. ") + "Detected file contents only; profile activation and in-game behavior are not established."));
+            result.Add(new(root, pluginFile, entry, present, managed, health, Explain(checkedExplanation, pluginIssue, metadataIncomplete, present, hasRules)));
             if (hasOutfit) recorded.Add(entry.OutfitEditorId);
         }
         // Recover actual outfit contents even when the manifest is missing, outdated or incomplete.
@@ -129,6 +128,18 @@ public static class DetectedPatchReader
                     IncludedPieces = source.Select(key => $"Record [0x{key.ID:X6}~{key.ModKey.FileName}]").ToList(), RequiredMasters = [source.Key], GeneratedAtUtc = File.GetLastWriteTimeUtc(pluginFile) };
                 result.Add(new(root, pluginFile, entry, true, false, "Recovered from ESP", "Read directly from outfit and optional leveled-item links. Complete saved settings are unavailable; read-only inspection. Profile activation is not established."));
             }
+    }
+    /// <summary>
+    /// Health checker text, then either the plugin issue or the detected-file evidence.
+    /// (Before 0.5.0 a <c>+</c>/<c>??</c> precedence slip dropped the evidence text entirely.)
+    /// </summary>
+    internal static string Explain(string checkedExplanation, string? pluginIssue, bool metadataIncomplete, bool present, bool hasRules)
+    {
+        var evidence = pluginIssue ?? (metadataIncomplete ? "Incomplete inventory metadata; inspection is read-only. " : "") +
+            (present ? "Source equipment is linked by the generated ESP. " : "Inventory entry does not match source equipment in the generated ESP. ") +
+            (hasRules ? "Distribution file is present. " : "A matching distribution rule could not be confirmed. ") +
+            "Detected file contents only; profile activation and in-game behavior are not established.";
+        return string.IsNullOrWhiteSpace(checkedExplanation) ? evidence : checkedExplanation.TrimEnd() + " " + evidence;
     }
     private static bool ValidPlugin(string? name) => !string.IsNullOrWhiteSpace(name) && name == Path.GetFileName(name) && Path.GetExtension(name).ToLowerInvariant() is ".esp" or ".esm" or ".esl";
 }
