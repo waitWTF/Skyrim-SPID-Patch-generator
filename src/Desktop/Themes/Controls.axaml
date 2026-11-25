@@ -1,0 +1,113 @@
+<!-- Templates for the shared templated controls (EmptyState, NoticeCard). Tokens come from AppTheme.axaml. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:WearableDistributor.Desktop.Controls">
+
+  <!-- EmptyState: centred title + one muted sentence + one button -->
+  <Style Selector="c|EmptyState">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="MaxWidth" Value="460" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="{DynamicResource SpaceS}" HorizontalAlignment="Center">
+          <TextBlock Classes="page-title" Text="{TemplateBinding Title}" TextAlignment="Center" HorizontalAlignment="Center" />
+          <TextBlock Classes="muted" Text="{TemplateBinding Text}" TextAlignment="Center" HorizontalAlignment="Center"
+                     FontSize="{DynamicResource FontSizeBody}" />
+          <Button Name="PART_Action" Content="{TemplateBinding ActionText}" Command="{TemplateBinding Command}"
+                  CommandParameter="{TemplateBinding CommandParameter}" HorizontalAlignment="Center" Margin="0,8,0,0"
+                  AutomationProperties.Name="{TemplateBinding ActionText}"
+                  IsVisible="{TemplateBinding ActionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- NoticeCard: severity icon + word + title, bullets, fix buttons, details expander -->
+  <Style Selector="c|NoticeCard">
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="Margin" Value="0,4,0,12" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                CornerRadius="8" ClipToBounds="True">
+          <DockPanel>
+            <Border DockPanel.Dock="Left" Width="4" Background="{TemplateBinding Foreground}" />
+            <StackPanel Margin="14" Spacing="{DynamicResource SpaceXs}">
+              <DockPanel>
+                <Canvas DockPanel.Dock="Left" Width="16" Height="16" Margin="0,2,8,0" VerticalAlignment="Top">
+                  <Path Name="IconShape" Fill="{TemplateBinding Foreground}" />
+                  <Path Name="IconMark" Fill="{DynamicResource SurfaceBrush}" />
+                </Canvas>
+                <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding SeverityWord}" FontWeight="Bold"
+                           Foreground="{TemplateBinding Foreground}" FontSize="{DynamicResource FontSizeNoticeTitle}" Margin="0,0,8,0" />
+                <TextBlock Text="{TemplateBinding Title}" FontWeight="SemiBold" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextBrush}" FontSize="{DynamicResource FontSizeNoticeTitle}" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{TemplateBinding Messages}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <DockPanel Margin="0,3,0,2">
+                      <TextBlock DockPanel.Dock="Left" Text="•" Margin="2,0,8,0" Foreground="{DynamicResource MutedBrush}" />
+                      <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{TemplateBinding Actions}" Margin="0,6,0,0"
+                            IsVisible="{TemplateBinding Actions, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="c:NoticeAction">
+                    <Button Classes="quiet" Content="{Binding Label}" Command="{Binding Command}" CommandParameter="{Binding Parameter}"
+                            Margin="0,0,6,6" AutomationProperties.Name="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Expander Header="{TemplateBinding DetailsHeader}" IsExpanded="{TemplateBinding IsDetailsExpanded, Mode=TwoWay}"
+                        IsVisible="{TemplateBinding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBox Text="{TemplateBinding Details}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="240"
+                         FontSize="{DynamicResource FontSizeCaption}" AutomationProperties.Name="{TemplateBinding DetailsHeader}" />
+              </Expander>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="c|NoticeCard:empty">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <!-- Icons: octagon with bar (must fix), triangle with ! (should fix), circle with i (good to know) -->
+  <Style Selector="c|NoticeCard:blocking">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="c|NoticeCard:blocking /template/ Path#IconShape">
+    <Setter Property="Data" Value="M 5,0 L 11,0 L 16,5 L 16,11 L 11,16 L 5,16 L 0,11 L 0,5 Z" />
+  </Style>
+  <Style Selector="c|NoticeCard:blocking /template/ Path#IconMark">
+    <Setter Property="Data" Value="M 4,7 L 12,7 L 12,9 L 4,9 Z" />
+  </Style>
+  <Style Selector="c|NoticeCard:shouldfix">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="c|NoticeCard:shouldfix /template/ Path#IconShape">
+    <Setter Property="Data" Value="M 8,0.5 L 16,15.5 L 0,15.5 Z" />
+  </Style>
+  <Style Selector="c|NoticeCard:shouldfix /template/ Path#IconMark">
+    <Setter Property="Data" Value="M 7,5 L 9,5 L 9,10.5 L 7,10.5 Z M 7,12 L 9,12 L 9,14 L 7,14 Z" />
+  </Style>
+  <Style Selector="c|NoticeCard:fyi">
+    <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
+  </Style>
+  <Style Selector="c|NoticeCard:fyi /template/ Path#IconShape">
+    <Setter Property="Data" Value="M 8,0 A 8,8 0 1 1 7.99,0 Z" />
+  </Style>
+  <Style Selector="c|NoticeCard:fyi /template/ Path#IconMark">
+    <Setter Property="Data" Value="M 7,3 L 9,3 L 9,5 L 7,5 Z M 7,6.5 L 9,6.5 L 9,13 L 7,13 Z" />
+  </Style>
+</Styles>
