@@ -6,11 +6,11 @@
 
 The interface can now use the user's Windows display language automatically, with English fallback. Includes English, German, French, Spanish and Simplified Chinese (Mandarin readers), plus a manual selector under **Settings → Interface language**. Select a language and wait for the animated app icon. The interface changes and the preference saves automatically; no Save button or app restart is needed. Your current scan, checked outfits and unsaved settings stay in place.
 
-Translations are editable JSON files in `src/Translations` (developer build: `Translations` beside the app; enclosing release layout: `Runtime/Translations`). Read [the translation/contributor guide](docs/TRANSLATING.md). Plugin names, rule identifiers and generated patch syntax remain invariant. Some detailed technical evidence and Windows-provided text remain English or follow Windows itself.
+Translations are editable JSON files in `src/Core/Translations` (developer build: `Translations` beside the app; enclosing release layout: `Runtime/Translations`). Read [the translation/contributor guide](docs/TRANSLATING.md). Plugin names, rule identifiers and generated patch syntax remain invariant. Some detailed technical evidence and Windows-provided text remain English or follow Windows itself.
 
 This is a source preview. Build it locally using the instructions below; there is no new v0.4.12 Windows ZIP yet. The existing dependency/source-distribution review hold remains in force. Keep a backup when installing a local preview over an earlier version.
 
-Compile with a .NET 10 SDK using `dotnet build src/WearableDistributor.csproj -c Release`. The executable and companion files are under `src/bin/Release/net10.0-windows/`. The full regression run passed 190 assertions, including 65 localization checks; a separate live WPF workflow run passed 128 assertions. No game/MO2/Vortex compatibility check is claimed for this change. See [verification details and limitations](docs/RELEASE_VERIFICATION_0412.md).
+Compile with a .NET 10 SDK using `dotnet build src/Wpf/WearableDistributor.csproj -c Release`. The executable and companion files are under `src/Wpf/bin/Release/net10.0-windows/`. The full regression run passed 190 assertions, including 65 localization checks; a separate live WPF workflow run passed 128 assertions. No game/MO2/Vortex compatibility check is claimed for this change. See [verification details and limitations](docs/RELEASE_VERIFICATION_0412.md).
 
 ## Install and start
 
@@ -106,7 +106,7 @@ Activity is local, in memory, and may display paths/plugin names. **Error report
 ## For contributors
 
 ```
-dotnet build src/WearableDistributor.csproj -c Release
+dotnet build src/Wpf/WearableDistributor.csproj -c Release
 dotnet run --project tests/WearableDistributor.IntegrationChecks.csproj -c Release
 dotnet run --project tools/UiPreview/WearableDistributor.UiPreview.csproj -c Release -- workflow-checks
 ```

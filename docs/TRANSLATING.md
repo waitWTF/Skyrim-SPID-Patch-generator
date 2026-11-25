@@ -16,7 +16,7 @@ These initial translations were produced with AI assistance and need community r
 
 ## Where translation files live
 
-- Source: `src/Translations/*.json`.
+- Source: `src/Core/Translations/*.json` (embedded into the Core library and copied beside each app).
 - A developer build: `Translations/` beside the managed application DLL.
 - The enclosing release layout: `Runtime/Translations/`, beside the other runtime files.
 

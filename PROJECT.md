@@ -22,7 +22,7 @@ Windows WPF application for Skyrim SE/AE. Version 0.4.8-preview.
 Scan installed wearable plugins, choose NPC audiences in a guided installer-style workflow, and manually generate an outfit plugin with SPID or SkyPatcher rules. Optional merchant stock uses SkyPatcher container rules.
 
 ## Source map
-- src/: authoritative application; build src/WearableDistributor.csproj. The internal namespace and generated WearableDistributor identifiers are retained for compatibility.
+- src/: authoritative application. Domain logic: src/Core (net10.0); WPF app: build src/Wpf/WearableDistributor.csproj; CLI: src/Cli (see docs/ARCHITECTURE-CORE.md). The internal namespace and generated WearableDistributor identifiers are retained for compatibility.
 - tests/: synthetic integration checks.
 - tools/: release packaging and isolated UI documentation renderer.
 - docs/: architecture, verification guidance, review notes and demo screenshots.

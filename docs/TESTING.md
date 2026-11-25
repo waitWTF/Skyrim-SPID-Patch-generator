@@ -5,8 +5,10 @@ For random outfit pools, see [0.4.11 verification](RELEASE_VERIFICATION_0411.md)
 See [release verification](RELEASE_VERIFICATION_049.md) for v0.4.9 evidence and limits. Test artifacts use unique directories under test-results; settings/logs and backup roots are isolated. Never point fixture output at installed mods or live patches.
 
 ```powershell
-dotnet run --project tests/WearableDistributor.IntegrationChecks.csproj -c Release
+dotnet run --project tests/IntegrationChecks/WearableDistributor.IntegrationChecks.csproj -c Release
 ```
+
+The same synthetic checks run cross-platform under xUnit (macOS, Linux, Windows): `dotnet test tests/Core.Tests`. See [ARCHITECTURE-CORE.md](ARCHITECTURE-CORE.md).
 
 The suite creates disposable synthetic plugins and outputs. It checks merge and stable IDs, repatching/variants, individual removal, empty-plugin allocation, legacy migration, boolean targeting and SPID chance union, SkyPatcher syntax, settings normalization/backups, installed CCC/profile order, effective NPC overrides and nested leveled templates, conservative race/sex combinations, readable mod roles, negative occupation evidence, canceled scans, missing masters, checksummed backup failure/interruption recovery, malformed/truncated output, archive export and patch-health status.
 
@@ -58,4 +60,4 @@ This release task did not launch Skyrim. Do not describe unobserved in-game outc
 
 ## Language preview 0.4.12
 
-Run the default integration suite for the non-desktop regression and localization checks. Run `dotnet run --project tests/WearableDistributor.IntegrationChecks.csproj -c Release -- language-ui` separately in an interactive Windows desktop session for repeated live language switching and translated setup/review selection checks. Test settings and outputs are isolated under `test-results/`. See [verification details](RELEASE_VERIFICATION_0412.md).
+Run the default integration suite for the non-desktop regression and localization checks. Run `dotnet run --project tests/IntegrationChecks/WearableDistributor.IntegrationChecks.csproj -c Release -- language-ui` separately in an interactive Windows desktop session for repeated live language switching and translated setup/review selection checks. Test settings and outputs are isolated under `test-results/`. See [verification details](RELEASE_VERIFICATION_0412.md).

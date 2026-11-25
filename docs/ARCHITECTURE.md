@@ -12,7 +12,7 @@ The manifest stores merchant/container/item IDs and categories, enabling complet
 
 ## Entry and interface
 
-`src/WearableDistributor.csproj` is the only app project. WPF runs on .NET 10 Windows. `App` loads `UiTheme.xaml` and records startup/exception diagnostics. `MainWindow.xaml` defines the library, generated-patch inventory and settings shell. `PatchOptionsWindow` implements a scrollable FOMOD-style wizard; `PatchReviewWindow` summarizes target estimates, conflicts and slots before writing. `UiTheme.EnableScrollChaining` lets nested lists/grids hand wheel events to the containing page at their edges.
+`src/Wpf/WearableDistributor.csproj` is the WPF app project; domain logic moved to `src/Core` in 0.5.0 (see [ARCHITECTURE-CORE.md](ARCHITECTURE-CORE.md)). WPF runs on .NET 10 Windows. `App` loads `UiTheme.xaml` and records startup/exception diagnostics. `MainWindow.xaml` defines the library, generated-patch inventory and settings shell. `PatchOptionsWindow` implements a scrollable FOMOD-style wizard; `PatchReviewWindow` summarizes target estimates, conflicts and slots before writing. `UiTheme.EnableScrollChaining` lets nested lists/grids hand wheel events to the containing page at their edges.
 
 ## Scan snapshot
 
