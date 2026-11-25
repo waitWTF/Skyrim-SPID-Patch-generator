@@ -89,8 +89,8 @@ public sealed class TaxonomySignalTable
 
         // A. Townsfolk: roles name the group (no group-wide faction exists).
         Fac("Town*Faction", "townsfolk", Secondary, G, "Lives in a town or village");
-        Cls("Citizen", "townsfolk.commoners", GenericClass * 3, B, "Has the citizen class");
-        Voice("MaleCommoner", "townsfolk.commoners", 0.2, B, "Speaks like a commoner"); Voice("FemaleCommoner", "townsfolk.commoners", 0.2, B, "Speaks like a commoner");
+        Cls("Citizen", "townsfolk.commoners", 0.5, B, "Has the citizen class");
+        Voice("MaleCommoner", "townsfolk.commoners", 0.25, B, "Speaks like a commoner"); Voice("FemaleCommoner", "townsfolk.commoners", 0.25, B, "Speaks like a commoner");
         Fac("JobFarmerFaction", "townsfolk.farmers", Defining, B, "Works as a farmer");
         Cls("Farmer", "townsfolk.farmers", SpecificClass, B, "Has the farmer class");
         Fac("FavorJobsGatherWheatFaction", "townsfolk.farmers", Secondary, B, "Buys harvested crops");
