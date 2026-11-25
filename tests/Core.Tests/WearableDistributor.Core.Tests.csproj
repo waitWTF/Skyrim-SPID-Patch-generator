@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Core\WearableDistributor.Core.csproj" />
+    <ProjectReference Include="..\..\src\Cli\WearableDistributor.Cli.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>
