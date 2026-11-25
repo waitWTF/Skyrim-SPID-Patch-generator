@@ -267,6 +267,8 @@ public sealed class WearableScanService
         }
         progress?.Report(new ScanProgress("Checking worn meshes in loose files and archives", done, order.Count));
         var meshAssets = new MeshAssetIndex(baselineDataPath ?? result.ScanRoot, GameDataLocator.IsGameData(result.ScanRoot));
+        // Only archives the game really loads count: named after a plugin in this load order, or official.
+        meshAssets.UseActivePlugins(order);
         meshAssets.RefreshArchives(cancellationToken);
         foreach (var plugin in result.Plugins)
         {
