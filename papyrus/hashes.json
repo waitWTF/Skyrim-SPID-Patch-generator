@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "hashAlgorithm": "SHA-256 (lowercase hex); .psc text is hashed with CRLF converted to LF, .pex bytes as they are",
+  "scripts": [
+    {
+      "name": "SSPG_OutfitReport",
+      "source": "source/SSPG_OutfitReport.psc",
+      "sourceSha256": "857d80f5d66329ee608c97f87552f804893ef00cb01963bafeef6b93dff92ce8",
+      "pex": "pex/SSPG_OutfitReport.pex",
+      "compiledFromSha256": null,
+      "pexSha256": null,
+      "compiler": null
+    },
+    {
+      "name": "SSPG_OutfitResetQuest",
+      "source": "source/SSPG_OutfitResetQuest.psc",
+      "sourceSha256": "393378722ad3a02194994e59530660257adb82aa3e06169560eb4136c69448d9",
+      "pex": "pex/SSPG_OutfitResetQuest.pex",
+      "compiledFromSha256": null,
+      "pexSha256": null,
+      "compiler": null
+    },
+    {
+      "name": "SSPG_OutfitResetSpell",
+      "source": "source/SSPG_OutfitResetSpell.psc",
+      "sourceSha256": "91ff4bb7dfcce4c7e5ddc7ef5b7ae7ed4e83197ddb4159cd81e8a4c773b46bde",
+      "pex": "pex/SSPG_OutfitResetSpell.pex",
+      "compiledFromSha256": null,
+      "pexSha256": null,
+      "compiler": null
+    }
+  ]
+}
