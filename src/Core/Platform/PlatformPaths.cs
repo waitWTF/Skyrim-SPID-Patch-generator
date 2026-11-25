@@ -25,6 +25,9 @@ public static class PlatformPaths
     /// <summary>Root that holds <c>Backups\&lt;hash&gt;</c> snapshots for every output folder.</summary>
     public static string BackupsRoot => ResolveBackupsRoot(Current, Environment.GetEnvironmentVariable, Home, WindowsLocalAppData);
 
+    /// <summary>Scan cache (<c>ScanCache/</c>): serialised discovery and scan results keyed by the load-order fingerprint.</summary>
+    public static string CacheRoot => ResolveCacheRoot(Current, Environment.GetEnvironmentVariable, Home, WindowsLocalAppData);
+
     /// <summary>The platform's per-user local application data folder (without the app folder name).</summary>
     public static string LocalApplicationData => ResolveUserDataBase(Current, Environment.GetEnvironmentVariable, Home, WindowsLocalAppData);
 
@@ -41,6 +44,9 @@ public static class PlatformPaths
 
     internal static string ResolveBackupsRoot(PlatformKind platform, Func<string, string?> environment, string home, string windowsLocalAppData)
         => Path.Combine(ResolveUserDataBase(platform, environment, home, windowsLocalAppData), AppFolderName, "Backups");
+
+    internal static string ResolveCacheRoot(PlatformKind platform, Func<string, string?> environment, string home, string windowsLocalAppData)
+        => Path.Combine(ResolveUserDataBase(platform, environment, home, windowsLocalAppData), AppFolderName, "ScanCache");
 
     internal static string ResolveUserDataBase(PlatformKind platform, Func<string, string?> environment, string home, string windowsLocalAppData)
     {
