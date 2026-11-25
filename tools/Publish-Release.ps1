@@ -15,7 +15,7 @@ foreach ($requiredNotice in @('THIRD_PARTY_NOTICES.md','licenses\GPL-3.0.txt','d
     if (-not (Test-Path -LiteralPath (Join-Path $repoPath $requiredNotice))) { throw "Missing required distribution notice: $requiredNotice" }
 }
 
-[xml] $projectMetadata = Get-Content -LiteralPath (Join-Path $repoPath 'src\WearableDistributor.csproj') -Raw
+[xml] $projectMetadata = Get-Content -LiteralPath (Join-Path $repoPath 'src\Wpf\WearableDistributor.csproj') -Raw
 $version = $projectMetadata.Project.PropertyGroup.Version | Select-Object -First 1
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a numeric application version in the project.' }
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -40,12 +40,12 @@ function New-ReleaseArchive([string] $SourceDirectory, [string] $DestinationPath
 Push-Location $repoPath
 try {
     if (-not $SkipChecks) {
-        dotnet run --project tests\WearableDistributor.IntegrationChecks.csproj -c Release
+        dotnet run --project tests\IntegrationChecks\WearableDistributor.IntegrationChecks.csproj -c Release
         if ($LASTEXITCODE -ne 0) { throw 'Integration checks failed; no release was published.' }
     }
-    dotnet publish src\WearableDistributor.csproj -c Release -r win-x64 --self-contained false -p:NuGetAudit=true -p:NuGetAuditMode=all -o $runtimePath "-p:ReleaseLayoutRoot=$appPath" -v:minimal
+    dotnet publish src\Wpf\WearableDistributor.csproj -c Release -r win-x64 --self-contained false -p:NuGetAudit=true -p:NuGetAuditMode=all -o $runtimePath "-p:ReleaseLayoutRoot=$appPath" -v:minimal
     if ($LASTEXITCODE -ne 0) { throw 'Application publish failed.' }
-    foreach ($file in @('README.md','RELEASE_NOTES.md','VERSION.txt','LICENSE','PROJECT.md','THIRD_PARTY_NOTICES.md','START-HERE.txt','.gitignore','.gitattributes')) {
+    foreach ($file in @('README.md','RELEASE_NOTES.md','VERSION.txt','LICENSE','PROJECT.md','THIRD_PARTY_NOTICES.md','START-HERE.txt','.gitignore','.gitattributes','global.json','Directory.Build.props','Directory.Packages.props','SkyrimSpidPatchGenerator.sln')) {
         if (Test-Path -LiteralPath (Join-Path $repoPath $file)) { Copy-Item -LiteralPath (Join-Path $repoPath $file) -Destination $bundlePath }
     }
     foreach ($folder in @('src','tests','tools','docs')) {

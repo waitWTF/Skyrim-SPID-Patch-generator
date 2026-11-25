@@ -1,7 +1,11 @@
 **/bin/
 **/obj/
+bin/
+obj/
+dist/
 **/*_wpftmp.csproj
 test-results/
+**/test-results/
 artifacts/
 preview-settings/
 *.user

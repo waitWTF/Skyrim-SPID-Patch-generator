@@ -1,0 +1,9 @@
+<Project>
+  <!-- Central package management: every package version is pinned here. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Mutagen.Bethesda.Skyrim" Version="0.54.4" />
+  </ItemGroup>
+</Project>

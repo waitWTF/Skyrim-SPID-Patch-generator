@@ -8,6 +8,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\src\WearableDistributor.csproj" />
+    <ProjectReference Include="..\..\src\Wpf\WearableDistributor.csproj" />
   </ItemGroup>
 </Project>

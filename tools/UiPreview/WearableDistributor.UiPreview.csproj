@@ -3,5 +3,5 @@
     <OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><EnableWindowsTargeting>true</EnableWindowsTargeting><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
     <StartupObject>WearableDistributor.UiPreview.Program</StartupObject>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../src/WearableDistributor.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../src/Wpf/WearableDistributor.csproj" /></ItemGroup>
 </Project>
