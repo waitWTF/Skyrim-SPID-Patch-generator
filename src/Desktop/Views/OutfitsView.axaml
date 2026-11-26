@@ -66,7 +66,7 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                       <TextBlock Classes="caption" Text="{Binding FromText}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="caption" Text="{Binding PiecesText}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="caption" Text="{Binding PiecesText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
                       <Border Classes="raised" Padding="8,2" CornerRadius="10" HorizontalAlignment="Right">

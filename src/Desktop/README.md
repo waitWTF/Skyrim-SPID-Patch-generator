@@ -5,7 +5,7 @@ Cross-platform shell for v0.5.0 (PLAN §10). It references `src/Core` and never 
 ```sh
 dotnet run --project src/Desktop                                   # open the app
 dotnet run --project src/Desktop -- --smoke-test                   # headless: render every page, print smoke-ok, exit 0
-dotnet run --project src/Desktop -- --screenshots docs/images/desktop [--lang de]
+dotnet run --project src/Desktop -- --screenshots docs/images/desktop [--lang de]   # People/Outfits use the real demo game (temp folder)
 dotnet test tests/Desktop.Tests                                    # Avalonia.Headless + rebalancer property tests
 ```
 
@@ -42,7 +42,10 @@ dotnet test tests/Desktop.Tests                                    # Avalonia.He
 | `ShareSliderList` | `DataContext = new ShareSliderListViewModel(groupNoun, [(label, value)…])`, plus `AddOutfit`, presets, `Undo`, `Message` (clamp reason) |
 | `ShareRebalancer` | Pure: `SetValue`, `Add`, `Remove`, `ApplyPreset`, `Normalize`, `LargestRemainder`. Follows 05 §5.3. |
 | `CategoryTree` | `DataContext = new CategoryTreeViewModel(roots)` of `CategoryNode(name, count, children)`. Tri-state; ←/→/Space. |
-| `ISetupCandidatesProvider` | `FindAsync`, `ScanAsync`. `FakeSetupCandidatesProvider` until WS1 wires in real discovery. |
+| `ISetupCandidatesProvider` | `FindAsync`, `ScanAsync`. The real one is `SessionSetupCandidatesProvider` (discovery, demo, chosen folder); `FakeSetupCandidatesProvider` stays for illustrative screenshots and tests. |
+| `SessionHost` (`Session/`) | The app's one Core `GameSession` plus UI state: `State` (None / Loading / Ready / Failed), `Progress`, `ProgressText`, `ErrorText`, `HasChanges`; events `Opened`, `CategoriesChanged`. `OpenAsync`, `RescanAsync`, `CheckForChanges`, `RememberSetup`. Pages bind `Host.IsLoading` / `IsFailed` / `IsEmpty` / `IsReady` for their states (§10.10). |
+| `NoticeItem` | A notice as data (`Severity`, `Title`, `Messages`, `Actions`, `Details`) for an `ItemsControl` whose template is a `NoticeCard`. |
+| Sub-tabs | `TabStrip` + `TabStripItem` (styled like `TabItem`) above a list, bound to `SelectedIndex`; labels carry counts ("Given out (3)"). |
 
 ## Virtual lists (50k rows)
 

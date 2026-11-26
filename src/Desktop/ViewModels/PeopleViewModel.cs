@@ -41,6 +41,8 @@ public sealed partial class PersonRow(SessionNpc npc, PeopleViewModel owner) : O
     public bool IsUncategorized => Record.CategoryId == TaxonomyTree.UncategorizedId;
     public bool HasSuggestion => IsUncategorized && Record.SuggestedCategoryId is not null;
     public string SuggestionText => Record.SuggestedCategoryId is { } id ? Loc.F($"Suggested: {GameSession.CategoryName(id)}") : Loc.T("No suggestion yet");
+    /// <summary>Compact form for the 36 px row: "Hunters?" (the full sentence is the tooltip).</summary>
+    public string RowSuggestionText => Record.SuggestedCategoryId is { } id ? Loc.F($"{GameSession.CategoryName(id)}?") : Loc.T("No suggestion yet");
     public string AccessibleName => Loc.F($"{Name}, {GroupName}, from {Mod}") + (HasWarning ? ", " + WarningText : "");
 
     [RelayCommand] private void Confirm() => owner.ConfirmSuggestion(this);
@@ -50,7 +52,7 @@ public sealed partial class PersonRow(SessionNpc npc, PeopleViewModel owner) : O
     public void Refresh()
     {
         OnPropertyChanged(nameof(GroupName)); OnPropertyChanged(nameof(IsUncategorized)); OnPropertyChanged(nameof(HasSuggestion));
-        OnPropertyChanged(nameof(SuggestionText)); OnPropertyChanged(nameof(AccessibleName));
+        OnPropertyChanged(nameof(SuggestionText)); OnPropertyChanged(nameof(RowSuggestionText)); OnPropertyChanged(nameof(AccessibleName));
     }
 }
 
