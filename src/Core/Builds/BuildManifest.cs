@@ -18,6 +18,7 @@ public sealed class ManifestAssignment
     public string Name { get; set; } = "";
     /// <summary>Hash of the compiled lines.</summary>
     public string Hash { get; set; } = "";
+    /// <summary>Line range counted from the managed marker line (= 1), so hand-written lines above it don't shift it.</summary>
     public int FirstLine { get; set; }
     public int LastLine { get; set; }
 }

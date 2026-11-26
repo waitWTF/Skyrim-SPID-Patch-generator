@@ -129,8 +129,8 @@ public static class BuildGenerator
             Assignments = compiled.Assignments.Where(a => layout.AssignmentLines.ContainsKey(a.Assignment.Id)).Select(a => new ManifestAssignment
             {
                 Id = a.Assignment.Id, Name = a.Assignment.Name, Hash = a.Hash,
-                FirstLine = layout.AssignmentLines[a.Assignment.Id].First + foreign.Count + (foreign.Count > 0 ? 1 : 0),
-                LastLine = layout.AssignmentLines[a.Assignment.Id].Last + foreign.Count + (foreign.Count > 0 ? 1 : 0),
+                FirstLine = layout.AssignmentLines[a.Assignment.Id].First,
+                LastLine = layout.AssignmentLines[a.Assignment.Id].Last,
             }).ToList(),
             IniLineHashes = SplitLines(layout.Text).Where(l => l.Trim().Length > 0).Select(BuildManifest.LineHash).Distinct().Order(StringComparer.Ordinal).ToList(),
         };
