@@ -46,7 +46,8 @@ public sealed record FilterSet(
 
 /// <summary>
 /// Expresses a set of NPCs as SPID filters (PLAN §4.5): traits (<c>M</c>/<c>F</c>, <c>-C</c>, <c>-T</c>, <c>-U</c>), level,
-/// race and person exclusions, and a minimal OR of factions and classes found by a greedy cover. The result is
+/// race and person exclusions, and a minimal OR of groups found by a greedy cover: factions and classes first, then races,
+/// faction+class AND pairs, keywords (string section), and a keyword AND factions/classes/races. Each result is
 /// proven with <see cref="SpidFilterEvaluator"/> over every NPC; when no exact filter exists, the people are listed
 /// by name and the result says so.
 /// </summary>
@@ -73,18 +74,43 @@ public static class FilterSynthesizer
             .Concat(request.ExcludedNpcs.OrderBy(k => k).Select(k => SpidFilterClause<SpidFormRef>.One(SpidFormRef.FormId(k.LocalId, k.Plugin), true)))
             .ToList();
 
-        var best = TryCover(request, world, options, traits, levels, negations);
-        if (!best.Exact && traits.Sex == SpidSex.Any && members.Count > 0 && members.All(m => m.Sex == members[0].Sex))
+
+        var best = Search(request, world, options, traits, levels, negations);
+        if (!IsClean(best) && traits.Sex == SpidSex.Any && members.Count > 0 && members.All(m => m.Sex == members[0].Sex))
         {
-            var sexed = TryCover(request, world, options, traits with { Sex = members[0].Sex }, levels, negations);
-            if (sexed.Exact) best = sexed;
+            var sexed = Search(request, world, options, traits with { Sex = members[0].Sex }, levels, negations);
+            if (Better(sexed, best)) best = sexed;
         }
         if (best.Exact) return best;
         var list = ExplicitList(request, world, options, traits, levels, negations);
         return list.Exact || list.MismatchCount <= best.MismatchCount ? list : best;
     }
 
-    private static FilterSet TryCover(FilterRequest request, NpcSpidWorld world, SpidOptions options, SpidTraits traits,
+    /// <summary>A group-only filter: proven exact, nobody named.</summary>
+    private static bool IsClean(FilterSet set) => set.Exact && set.Method == FilterMethod.Filters;
+
+    /// <summary>Exact beats inexact; then fewer named people (staleness), then fewer clauses (shorter line).</summary>
+    private static bool Better(FilterSet candidate, FilterSet current)
+    {
+        if (candidate.Exact != current.Exact) return candidate.Exact;
+        if (!candidate.Exact) return candidate.MismatchCount < current.MismatchCount;
+        if (candidate.StaleRiskCount != current.StaleRiskCount) return candidate.StaleRiskCount < current.StaleRiskCount;
+        return Size(candidate) < Size(current);
+    }
+
+    private static int Size(FilterSet set) => set.Strings.Clauses.Sum(c => c.AllOf.Count) + set.Forms.Clauses.Sum(c => c.AllOf.Count);
+
+    /// <summary>One candidate clause and the eligible people it matches.</summary>
+    private sealed record Atom(ValueList<SpidFormRef> Forms, SpidStringAtom? Keyword, string Sort, HashSet<NpcKey> Members);
+
+    private const int MaxPairAtoms = 40, MaxRestrictingKeywords = 6;
+
+    /// <summary>
+    /// Tries the strategies from simplest to richest and keeps the best proven result (PLAN §4.5):
+    /// factions and classes; plus races; plus faction+class AND pairs; keywords alone; and a keyword AND factions/classes/races.
+    /// The first strategy that gives a clean, exact group filter wins, so simple targets keep their simple lines.
+    /// </summary>
+    private static FilterSet Search(FilterRequest request, NpcSpidWorld world, SpidOptions options, SpidTraits traits,
         SpidLevelFilters levels, List<SpidFilterClause<SpidFormRef>> negations)
     {
         var resolver = world.Resolver;
@@ -93,29 +119,96 @@ public static class FilterSynthesizer
         var eligible = world.Actors.Where(a => SpidFilterEvaluator.Matches(baseEntry, a, resolver, options)).ToList();
         var targets = request.Targets;
 
-        // Candidate atoms: factions and classes that at least two target people share.
-        var atomMembers = new Dictionary<string, (SpidFormRef Atom, string Sort, HashSet<NpcKey> Members)>(StringComparer.Ordinal);
+        var singles = FormAtoms(eligible, resolver, targets, races: false);
+        var withRaces = singles.Concat(FormAtoms(eligible, resolver, targets, races: true).Where(a => a.Sort.StartsWith("race:", StringComparison.Ordinal))).ToList();
+        var keywords = KeywordAtoms(eligible, targets);
+
+        FilterSet? best = null;
+        bool Consider(FilterSet? set)
+        {
+            if (set is null) return false;
+            if (best is null || Better(set, best)) best = set;
+            return IsClean(best);
+        }
+        if (Consider(FormCover(request, world, options, traits, levels, negations, eligible, singles, SpidFilter<SpidStringAtom>.None))) return best!;
+        if (Consider(FormCover(request, world, options, traits, levels, negations, eligible, withRaces, SpidFilter<SpidStringAtom>.None))) return best!;
+        if (Consider(FormCover(request, world, options, traits, levels, negations, eligible, withRaces.Concat(Pairs(singles, targets)).ToList(), SpidFilter<SpidStringAtom>.None))) return best!;
+        if (Consider(KeywordCover(request, world, options, traits, levels, negations, eligible, keywords))) return best!;
+        // A keyword shared by (nearly) all targets narrows the people first; factions, classes or races then pick them out.
+        foreach (var keyword in keywords.OrderByDescending(k => k.Members.Count(targets.Contains)).ThenBy(k => k.Sort, StringComparer.Ordinal).Take(MaxRestrictingKeywords))
+        {
+            var strings = new SpidFilter<SpidStringAtom>(ValueList.Of(SpidFilterClause<SpidStringAtom>.One(keyword.Keyword!)));
+            var narrowed = eligible.Where(a => keyword.Members.Contains(a.Record.Key)).ToList();
+            if (narrowed.Count(a => targets.Contains(a.Record.Key)) < targets.Count) continue;
+            var atoms = FormAtoms(narrowed, resolver, targets, races: true);
+            if (Consider(FormCover(request, world, options, traits, levels, negations, narrowed, atoms, strings))) return best!;
+        }
+        return best!;
+    }
+
+    /// <summary>Factions and classes (and races) that at least two target people share, among <paramref name="eligible"/>.</summary>
+    private static List<Atom> FormAtoms(IReadOnlyList<NpcSpidActor> eligible, IFormResolver resolver, IReadOnlySet<NpcKey> targets, bool races)
+    {
+        var atoms = new Dictionary<string, Atom>(StringComparer.Ordinal);
         void Index(SpidFormRef? atom, NpcSpidActor actor, string kind)
         {
             if (atom is null || atom.Kind != SpidFormRefKind.FormIdPlugin) return;
             var id = kind + ":" + atom.IdentityKey;
-            if (!atomMembers.TryGetValue(id, out var entry))
-                atomMembers[id] = entry = (atom, kind + ":" + (resolver.Resolve(atom)?.EditorId ?? atom.Text), []);
+            if (!atoms.TryGetValue(id, out var entry))
+                atoms[id] = entry = new Atom(ValueList.Of(atom), null, kind + ":" + (resolver.Resolve(atom)?.EditorId ?? atom.Text), []);
             entry.Members.Add(actor.Record.Key);
         }
         foreach (var actor in eligible)
         {
             foreach (var faction in actor.Factions) Index(faction.Faction, actor, "faction");
             Index(actor.Class, actor, "class");
+            if (races) Index(actor.Race, actor, "race");
         }
-        var candidates = atomMembers.Values.Where(a => a.Members.Count(targets.Contains) >= 2).OrderBy(a => a.Sort, StringComparer.Ordinal).ToList();
+        return atoms.Values.Where(a => a.Members.Count(targets.Contains) >= 2).OrderBy(a => a.Sort, StringComparer.Ordinal).ToList();
+    }
 
+    /// <summary>faction+class AND clauses (<c>Faction+Class</c>) for the factions and classes that cover the most targets.</summary>
+    private static IEnumerable<Atom> Pairs(IReadOnlyList<Atom> singles, IReadOnlySet<NpcKey> targets)
+    {
+        var top = singles.OrderByDescending(a => a.Members.Count(targets.Contains)).ThenBy(a => a.Sort, StringComparer.Ordinal).Take(MaxPairAtoms).ToList();
+        var factions = top.Where(a => a.Sort.StartsWith("faction:", StringComparison.Ordinal)).ToList();
+        var classes = top.Where(a => a.Sort.StartsWith("class:", StringComparison.Ordinal)).ToList();
+        foreach (var faction in factions)
+            foreach (var cls in classes)
+            {
+                var both = faction.Members.Where(cls.Members.Contains).ToHashSet();
+                if (both.Count(targets.Contains) < 2 || both.Count == faction.Members.Count || both.Count == cls.Members.Count) continue;
+                yield return new Atom(ValueList.Of(faction.Forms[0], cls.Forms[0]), null, "pair:" + faction.Sort + "+" + cls.Sort, both);
+            }
+    }
+
+    /// <summary>NPC and race keywords (by EditorID) that at least two target people share. Members follow SPID's string match.</summary>
+    private static List<Atom> KeywordAtoms(IReadOnlyList<NpcSpidActor> eligible, IReadOnlySet<NpcKey> targets)
+    {
+        var wanted = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var actor in eligible.Where(a => targets.Contains(a.Record.Key)))
+            foreach (var keyword in actor.Keywords) wanted.TryAdd(keyword, keyword);
+        if (wanted.Count == 0) return [];
+        // SPID's exact string atom also matches names, EditorIDs and template EditorIDs.
+        var members = wanted.Keys.ToDictionary(k => k, _ => new HashSet<NpcKey>(), StringComparer.OrdinalIgnoreCase);
+        foreach (var actor in eligible)
+            foreach (var text in actor.Keywords.Append(actor.Name).Append(actor.EditorId).Concat(actor.TemplateEditorIds))
+                if (members.TryGetValue(text, out var set)) set.Add(actor.Record.Key);
+        return members.Where(m => m.Value.Count(targets.Contains) >= 2)
+            .Select(m => new Atom(ValueList<SpidFormRef>.Empty, new SpidStringAtom(wanted[m.Key]), "keyword:" + wanted[m.Key], m.Value))
+            .OrderBy(a => a.Sort, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Greedy cover: repeatedly takes the atom with the fewest new non-targets, then the most new targets.</summary>
+    private static (List<Atom> Chosen, HashSet<NpcKey> Uncovered, HashSet<NpcKey> Extras) Greedy(IReadOnlyList<NpcSpidActor> eligible, List<Atom> atoms, IReadOnlySet<NpcKey> targets)
+    {
+        var candidates = atoms.ToList();
         var uncovered = eligible.Select(a => a.Record.Key).Where(targets.Contains).ToHashSet();
-        var chosen = new List<SpidFormRef>();
+        var chosen = new List<Atom>();
         var extras = new HashSet<NpcKey>();
         while (uncovered.Count > 0)
         {
-            (SpidFormRef Atom, string Sort, HashSet<NpcKey> Members)? pick = null;
+            Atom? pick = null;
             int bestGain = 1, bestExtra = int.MaxValue;
             foreach (var candidate in candidates)
             {
@@ -126,20 +219,40 @@ public static class FilterSynthesizer
                 if (newExtras < bestExtra || newExtras == bestExtra && gain > bestGain)
                 { pick = candidate; bestGain = gain; bestExtra = newExtras; }
             }
-            if (pick is not { } p) break;
-            chosen.Add(p.Atom);
-            uncovered.ExceptWith(p.Members);
-            extras.UnionWith(p.Members.Where(k => !targets.Contains(k)));
-            candidates.Remove(p);
+            if (pick is null) break;
+            chosen.Add(pick);
+            uncovered.ExceptWith(pick.Members);
+            extras.UnionWith(pick.Members.Where(k => !targets.Contains(k)));
+            candidates.Remove(pick);
         }
+        return (chosen, uncovered, extras);
+    }
+
+    private static FilterSet FormCover(FilterRequest request, NpcSpidWorld world, SpidOptions options, SpidTraits traits, SpidLevelFilters levels,
+        List<SpidFilterClause<SpidFormRef>> negations, IReadOnlyList<NpcSpidActor> eligible, List<Atom> atoms, SpidFilter<SpidStringAtom> strings)
+    {
+        var (chosen, uncovered, extras) = Greedy(eligible, atoms, request.Targets);
         var named = uncovered.OrderBy(k => k).ToList();
-        var positives = chosen.Select(a => SpidFilterClause<SpidFormRef>.One(a))
+        var positives = chosen.Select(a => new SpidFilterClause<SpidFormRef>(a.Forms))
             .Concat(named.Select(k => SpidFilterClause<SpidFormRef>.One(SpidFormRef.FormId(k.LocalId, k.Plugin))));
         var excluded = extras.OrderBy(k => k).Select(k => SpidFilterClause<SpidFormRef>.One(SpidFormRef.FormId(k.LocalId, k.Plugin), true));
         var forms = new SpidFilter<SpidFormRef>(positives.Concat(negations).Concat(excluded).ToValueList());
-        var method = chosen.Count == 0 ? FilterMethod.ExplicitList : named.Count > 0 || extras.Count > 0 ? FilterMethod.Mixed : FilterMethod.Filters;
+        var method = chosen.Count == 0 && strings.IsEmpty ? FilterMethod.ExplicitList : named.Count > 0 || extras.Count > 0 ? FilterMethod.Mixed : FilterMethod.Filters;
         var stale = named.Count(k => !request.HandPicked.Contains(k)) + extras.Count;
-        return Prove(request, world, options, SpidFilter<SpidStringAtom>.None, forms, levels, traits, method, stale);
+        return Prove(request, world, options, strings, forms, levels, traits, method, stale);
+    }
+
+    /// <summary>Keywords only (string section). Needs a full cover: people can't be named in the string section.</summary>
+    private static FilterSet? KeywordCover(FilterRequest request, NpcSpidWorld world, SpidOptions options, SpidTraits traits, SpidLevelFilters levels,
+        List<SpidFilterClause<SpidFormRef>> negations, IReadOnlyList<NpcSpidActor> eligible, List<Atom> keywords)
+    {
+        if (keywords.Count == 0) return null;
+        var (chosen, uncovered, extras) = Greedy(eligible, keywords, request.Targets);
+        if (chosen.Count == 0 || uncovered.Count > 0) return null;
+        var strings = new SpidFilter<SpidStringAtom>(chosen.Select(a => SpidFilterClause<SpidStringAtom>.One(a.Keyword!)).ToValueList());
+        var excluded = extras.OrderBy(k => k).Select(k => SpidFilterClause<SpidFormRef>.One(SpidFormRef.FormId(k.LocalId, k.Plugin), true));
+        var forms = new SpidFilter<SpidFormRef>(negations.Concat(excluded).ToValueList());
+        return Prove(request, world, options, strings, forms, levels, traits, extras.Count > 0 ? FilterMethod.Mixed : FilterMethod.Filters, extras.Count);
     }
 
     private static FilterSet ExplicitList(FilterRequest request, NpcSpidWorld world, SpidOptions options, SpidTraits traits,
