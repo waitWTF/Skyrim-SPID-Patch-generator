@@ -7,6 +7,8 @@ namespace WearableDistributor.Core.Tests.Assignments;
 
 public sealed class AssignmentCompilerTests
 {
+    public AssignmentCompilerTests() => Loc.Initialize("en");
+
     private static BuildEnvironment Env => DemoBuildFixture.Environment;
 
     private static FormRefData Outfit(string editorId)

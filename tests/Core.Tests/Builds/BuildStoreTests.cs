@@ -5,6 +5,8 @@ namespace WearableDistributor.Core.Tests.Builds;
 
 public sealed class BuildStoreTests
 {
+    public BuildStoreTests() => Loc.Initialize("en");
+
     private static string SettingsPath() => Path.Combine(TestEnvironment.NewFolder("store"), "settings.json");
 
     [Fact]

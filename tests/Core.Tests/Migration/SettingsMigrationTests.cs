@@ -7,6 +7,8 @@ namespace WearableDistributor.Core.Tests.Migration;
 /// <summary>Synthetic settings files shaped like every schema the 0.4.x apps wrote (1–7) migrate to schema 8.</summary>
 public sealed class SettingsMigrationTests
 {
+    public SettingsMigrationTests() => Loc.Initialize("en");
+
     private const string Rule = "{\"Collection\":\"Skyrim + official DLC\",\"Group\":\"Farmers\",\"Filters\":[]}";
     private const string FactionRule = "{\"Collection\":\"Skyrim + official DLC\",\"Group\":\"Raiders\",\"Filters\":[{\"EditorId\":\"BanditFaction\",\"Plugin\":\"Skyrim.esm\",\"Category\":\"Faction\",\"TargetKind\":\"Faction\",\"LocalId\":124}]}";
 

@@ -9,6 +9,8 @@ namespace WearableDistributor.Core.Tests.Builds;
 
 public sealed class BuildGeneratorTests
 {
+    public BuildGeneratorTests() => Loc.Initialize("en");
+
     private static BuildEnvironment Env => DemoBuildFixture.Environment;
 
     private static Dictionary<string, string> Hashes(string folder) => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
