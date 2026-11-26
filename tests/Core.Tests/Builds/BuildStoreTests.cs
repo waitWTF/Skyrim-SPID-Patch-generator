@@ -106,4 +106,34 @@ public sealed class BuildStoreTests
         Assert.Throws<InvalidOperationException>(() => store.Create("x"));
         Assert.Contains("\"SchemaVersion\": 9", File.ReadAllText(path));
     }
+    [Fact]
+    public void EnumsAreStoredAsNamesAndNumbersAreStillRead()
+    {
+        var path = SettingsPath();
+        var store = BuildStore.Open(path);
+        var build = store.Create("Names");
+        build.Assignments.Add(new Assignment
+        {
+            Name = "x", Who = new TargetSpec { Sex = SexChoice.Women, Level = LevelBand.Strong },
+            Sometimes = new SometimesSpec { Stability = Stability.LockIntoSave },
+        });
+        store.Update(build);
+        var text = File.ReadAllText(path);
+        Assert.Contains("\"Sex\": \"Women\"", text);
+        Assert.Contains("\"Stability\": \"LockIntoSave\"", text);
+        Assert.Contains("\"Level\": \"Strong\"", text);
+
+        // Files written with numbers (earlier 0.5 previews) still load.
+        File.WriteAllText(path, text.Replace("\"Women\"", "2").Replace("\"LockIntoSave\"", "2").Replace("\"Strong\"", "3"));
+        var assignment = BuildStore.Open(path).Builds.Single().Assignments.Single();
+        Assert.Equal(SexChoice.Women, assignment.Who.Sex);
+        Assert.Equal(Stability.LockIntoSave, assignment.Sometimes!.Stability);
+        Assert.Equal(LevelBand.Strong, assignment.Who.Level);
+
+        var session = Path.Combine(Path.GetDirectoryName(path)!, "session.json");
+        new WearableDistributor.Session.SessionSettings { SetupKind = GameSetupKind.Demo, FirstRunDone = true }.Save(session);
+        Assert.Contains("\"SetupKind\": \"Demo\"", File.ReadAllText(session));
+        File.WriteAllText(session, File.ReadAllText(session).Replace("\"Demo\"", ((int)GameSetupKind.Demo).ToString()));
+        Assert.Equal(GameSetupKind.Demo, WearableDistributor.Session.SessionSettings.Load(session).SetupKind);
+    }
 }
