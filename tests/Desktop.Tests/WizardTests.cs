@@ -318,6 +318,39 @@ public sealed class WizardTests
     }
 
     [AvaloniaFact]
+    public async Task Overlaps_offer_choices_and_the_wins_over_switch_renames_files()
+    {
+        var (_, vm, folder) = await OpenDemo();
+        // Hunters are also dressed by the demo's Ranger mod: the check offers one-click choices.
+        var editor = NewRule(vm, "townsfolk.farmers", "townsfolk.hunters");
+        editor.SetAlways(editor.AlwaysPicker.Items.First(r => r.Form?.EditorId == "DemoRangerOutfit").Form);
+        editor.GoTo(RuleEditorViewModel.CheckStep);
+        await Settle(editor);
+        var overlap = editor.ShouldFix.Concat(editor.GoodToKnow).FirstOrDefault(n => n.Actions.Any(a => a.Parameter is OverlapChoice));
+        Assert.NotNull(overlap);
+        var let = overlap!.Actions.FirstOrDefault(a => a.Parameter is OverlapChoice { Kind: OverlapChoiceKind.LetOtherModDress });
+        Assert.NotNull(let);
+        await Run(let!); Pump();
+        Assert.DoesNotContain(editor.ShouldFix.Concat(editor.GoodToKnow), n => n.Title == overlap.Title);
+        await editor.SaveAsync(); Pump();
+        Assert.True(editor.IsSaved);
+        var before = DistrFiles(Path.Combine(folder, "out")).Single();
+
+        vm.Navigate("builds"); Pump();
+        Assert.True(vm.BuildsPage.WinsOverOtherMods);
+        vm.BuildsPage.WinsOverOtherMods = false;
+        Assert.False(vm.Workspace.Active.WinsOverOtherMods);
+        await vm.CheckAndSaveAsync(); Pump();
+        var check = Assert.IsType<RuleEditorViewModel>(vm.CurrentPage);
+        await Settle(check);
+        Assert.Contains("new names", check.PeopleDiffText);
+        Assert.Contains("Renamed:", check.FileChangesText);
+        await check.SaveAsync(); Pump();
+        var after = DistrFiles(Path.Combine(folder, "out")).Single();
+        Assert.NotEqual(Path.GetFileName(before), Path.GetFileName(after));
+    }
+
+    [AvaloniaFact]
     public async Task Settings_change_the_build_SPID_version_and_hide_the_stable_option()
     {
         var (_, vm, _) = await OpenDemo();
