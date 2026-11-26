@@ -236,6 +236,13 @@ public static partial class AssignmentCompiler
         var excludedRaces = who.ExcludedRaces.Select(r => NpcSpidActor.FormOf(r)).OfType<SpidFormRef>().ToList();
         var sex = who.Sex;
         foreach (var r in restrictions.Where(r => allowed.Contains(r.OutfitKey) && r.Sex is not null)) sex = r.Sex == TargetSex.Female ? SexChoice.Women : SexChoice.Men;
+        // A split by sex makes two groups: the one left without the women-only (or men-only) outfit gets the other trait too,
+        // so each line says M or F instead of listing people.
+        if (sex == SexChoice.Any && restrictions.Any(r => r.Sex is not null) && records.Count > 0)
+        {
+            var women = records.All(n => n.Sex == NpcSex.Female);
+            if (women || records.All(n => n.Sex != NpcSex.Female)) sex = women ? SexChoice.Women : SexChoice.Men;
+        }
         foreach (var r in restrictions.Where(r => allowed.Contains(r.OutfitKey) && r.Races.Count > 0))
             excludedRaces.AddRange(r.Races.Select(x => NpcSpidActor.FormOf(x)).OfType<SpidFormRef>());
         return new FilterRequest(people)

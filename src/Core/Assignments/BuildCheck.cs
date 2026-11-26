@@ -65,7 +65,7 @@ public static partial class AssignmentCompiler
                 var report = SafetyValidator.Check(chain, targets, new SafetyContext(environment.Outfits!) { AssignmentId = a.Id, Meshes = environment.Meshes, Ignored = ignore });
                 foreach (var finding in report.Findings)
                 {
-                    var fixes = AutoFixPlanner.Plan([finding], targets, descriptor, environment.Outfits);
+                    var fixes = SexSplits(finding, AutoFixPlanner.Plan([finding], targets, descriptor, environment.Outfits), targets);
                     items.Add(new BuildCheckItem(finding.Severity switch { SafetySeverity.Blocking => CheckGroup.Blocking, SafetySeverity.ShouldFix => CheckGroup.ShouldFix, _ => CheckGroup.FYI },
                         a.Id, a.Name, outfit.Key, name, finding.PlainMessage, finding, fixes));
                 }
@@ -88,6 +88,24 @@ public static partial class AssignmentCompiler
             .Append(new SpidSourceFile(compiled.Build.Files.Ini, ini))
             .Select(f => SpidParser.ParseFile(f.Path, f.Content, options)).ToList();
         return SpidOptimizer.Analyze(files, options, environment.World.Resolver, environment.World.Actors, environment.CanWear());
+    }
+
+    /// <summary>
+    /// Split by sex in both directions: a women-only piece gives "this outfit for women only" (men keep the rule's other
+    /// outfits), a men-only piece (women would wear the men's mesh) offers "this outfit for men only".
+    /// </summary>
+    public static IReadOnlyList<ProposedChange> SexSplits(SafetyFinding finding, IReadOnlyList<ProposedChange> planned, IReadOnlyList<SafetyTarget> targets)
+    {
+        var fixes = planned.Select(p => p.Fix.Kind == AutoFixKind.SplitBySex && p.Fix.Sex is null
+            ? p with { Fix = p.Fix with { Sex = TargetSex.Female }, PlainLabel = Loc.T("Give this outfit to women only; men get the rule's other outfits") }
+            : p).ToList();
+        if (finding.Rule == SafetyRules.MaleOnlyModel && fixes.All(p => p.Fix.Kind != AutoFixKind.SplitBySex))
+        {
+            var women = targets.Where(t => t.Sex == TargetSex.Female).Sum(t => t.Count);
+            fixes.Add(new ProposedChange(new AutoFix(AutoFixKind.SplitBySex) { Sex = TargetSex.Male },
+                Loc.T("Give this outfit to men only; women get the rule's other outfits"), [finding.Id], women, 0));
+        }
+        return fixes;
     }
 
     private static bool IsOurs(SpidLine line, Build build) => Path.GetFileName(line.SourceFile).Equals(build.Files.Ini, StringComparison.OrdinalIgnoreCase);
