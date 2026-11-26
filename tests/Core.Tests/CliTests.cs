@@ -23,13 +23,12 @@ public sealed class CliTests
         Assert.StartsWith("sspg 0.5.0", output);
     }
 
-    [Theory]
-    [InlineData("generate")]
-    public void PlannedCommandsAreStubs(string command)
+    [Fact]
+    public void GenerateNeedsABuildFile()
     {
-        var (code, _, error) = Run(command);
-        Assert.Equal(CliProgram.NotImplemented, code);
-        Assert.Contains("not yet implemented", error);
+        var (code, _, error) = Run("generate", "--out", TestEnvironment.NewFolder());
+        Assert.Equal(CliProgram.Usage, code);
+        Assert.Contains("--build", error);
     }
 
     [Fact]

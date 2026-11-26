@@ -119,11 +119,33 @@ public static class WardrobePools
         var form = DistributionRuleCompiler.ParseSpidForm(line[(line.IndexOf('=') + 1)..].Trim().Split('|')[0]);
         return form.Plugin.Equals(PatchGenerator.OutputPluginName, StringComparison.OrdinalIgnoreCase) && ids.Contains(form.Id);
     }
-    private static FormKey WriteList(SkyrimMod mod, string id, bool all, List<FormKey> items)
+    /// <summary>
+    /// The same pool shape for new-style builds ("may change over time"): one bundle list (use all) per member outfit,
+    /// a choose-one list holding each bundle <c>weight</c> times, and an outfit with that list. FormIDs come from
+    /// <paramref name="keyFor"/> so they stay stable across rebuilds. Returns the outfit's key.
+    /// </summary>
+    internal static FormKey WritePool(SkyrimMod mod, string outfitEditorId, Func<string, FormKey> keyFor,
+        IReadOnlyList<(string BundleEditorId, IReadOnlyList<FormKey> Items, int Weight)> members)
+    {
+        var weighted = new List<FormKey>();
+        foreach (var member in members)
+        {
+            if (member.Items.Count == 0) throw new InvalidDataException("A random outfit list member has no items. Choose another outfit.");
+            var bundle = WriteList(mod, member.BundleEditorId, true, member.Items.ToList(), keyFor(member.BundleEditorId));
+            weighted.AddRange(Enumerable.Repeat(bundle, Math.Max(1, member.Weight)));
+        }
+        var root = WriteList(mod, outfitEditorId + "_ChooseOne", false, weighted, keyFor(outfitEditorId + "_ChooseOne"));
+        var outfit = mod.Outfits.FirstOrDefault(o => o.EditorID == outfitEditorId);
+        if (outfit is null) { outfit = new Outfit(keyFor(outfitEditorId), SkyrimRelease.SkyrimSE) { EditorID = outfitEditorId }; mod.Outfits.Add(outfit); }
+        outfit.Items = new Noggog.ExtendedList<IFormLinkGetter<IOutfitTargetGetter>> { new FormLink<IOutfitTargetGetter>(root) };
+        return outfit.FormKey;
+    }
+
+    private static FormKey WriteList(SkyrimMod mod, string id, bool all, List<FormKey> items, FormKey? key = null)
     {
         if (items.Count is < 1 or > 255) throw new InvalidDataException("A wardrobe list needs between 1 and 255 entries. Split large outfits into smaller named outfits.");
         var list = mod.LeveledItems.FirstOrDefault(l => l.EditorID == id);
-        if (list is null) { list = new LeveledItem(mod, id); mod.LeveledItems.Add(list); }
+        if (list is null) { list = key is { } k ? new LeveledItem(k, SkyrimRelease.SkyrimSE) { EditorID = id } : new LeveledItem(mod, id); mod.LeveledItems.Add(list); }
         list.Flags = all ? LeveledItem.Flag.UseAll : 0; list.Global.Clear(); list.ChanceNone = new Noggog.Percent(0);
         list.Entries = new Noggog.ExtendedList<LeveledItemEntry>(items.Select(key => new LeveledItemEntry { Data = new LeveledItemEntryData { Level = 1, Count = 1, Reference = new FormLink<IItemGetter>(key) } }));
         return list.FormKey;

@@ -183,6 +183,11 @@ public sealed class AppPreferences
     public Dictionary<string, SavedDistributionOptions> DistributionPresets { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> PatchSearchFiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public string BackupOutputPath { get; set; } = "";
+    /// <summary>Schema 8: builds (play-through set-ups), each with its assignments and output folder.</summary>
+    public List<WearableDistributor.Builds.Build> Builds { get; set; } = [];
+    public string ActiveBuildId { get; set; } = "";
+    /// <summary>The schema these settings were migrated from (0 = never migrated).</summary>
+    public int MigratedFromSchema { get; set; }
 }
 
 public sealed class PatchManifest

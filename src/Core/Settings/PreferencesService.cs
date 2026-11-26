@@ -17,7 +17,7 @@ public static class PreferencesService
     public static AppPreferences Normalize(AppPreferences value)
     {
         value.Language = Loc.NormalizePreference(value.Language);
-        if (value.SchemaVersion > 7) throw new InvalidDataException("These settings were created by a newer app. Update Skyrim SPID Patch Generator before importing them.");
+        if (value.SchemaVersion > SchemaVersions.Latest) throw new InvalidDataException("These settings were created by a newer app. Update Skyrim SPID Patch Generator before importing them.");
         value.SchemaVersion = 2;
         value.DataPath = (value.DataPath ?? "").Trim(); value.PluginListPath = (value.PluginListPath ?? "").Trim();
         value.BaseGameDataPath = (value.BaseGameDataPath ?? "").Trim();
@@ -39,6 +39,10 @@ public static class PreferencesService
         value.AdditionalExclusions = (value.AdditionalExclusions ?? []).Where(term => !string.IsNullOrWhiteSpace(term)).Select(term => term.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         value.DistributionSettings = NormalizeSettings(value.DistributionSettings);
         value.DistributionPresets = NormalizeSettings(value.DistributionPresets);
+        value.Builds = (value.Builds ?? []).Where(build => build is not null).ToList();
+        foreach (var build in value.Builds) WearableDistributor.Builds.BuildStore.NormalizeBuild(build);
+        value.ActiveBuildId ??= "";
+        if (value.Builds.Count > 0 && !value.Builds.Any(build => build.Id == value.ActiveBuildId)) value.ActiveBuildId = value.Builds[0].Id;
         value.SchemaVersion = SchemaVersions.ForPreferences(value);
         return value;
     }

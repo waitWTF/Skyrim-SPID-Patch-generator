@@ -30,7 +30,7 @@ internal static class PatchOutputTransaction
         if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
             throw new InvalidDataException("A generated file path must be relative to the selected output folder.");
         var normalized = relativePath.Replace('\\', '/');
-        if (!ManagedPaths.Contains(normalized))
+        if (!ManagedPaths.Contains(normalized) && !WearableDistributor.Builds.BuildFileNames.IsBuildFile(normalized))
             throw new InvalidDataException($"The patch contains an unrecognized generated file path: {relativePath}");
         var root = NormalizeRoot(directory);
         var path = Path.GetFullPath(Path.Combine(root, normalized.Replace('/', Path.DirectorySeparatorChar)));
