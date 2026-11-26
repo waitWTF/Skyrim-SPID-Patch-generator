@@ -11,27 +11,8 @@ public interface IShellActions
     Task ScanAsync();
     Task NewRuleAsync();
     Task NewBuildAsync();
-}
-
-/// <summary>People (PLAN §10.4). Placeholder: group tree on the left, empty state in the middle.</summary>
-public sealed partial class PeopleViewModel(IShellActions shell) : PageViewModel(Loc.T("People"), Loc.T("Everyone in your game, sorted into groups you can dress."))
-{
-    public CategoryTreeViewModel Groups { get; } = new(SampleData.Categories());
-    public string EmptyTitle => Loc.T("Pick a group");
-    public string EmptyText => Loc.T("Pick a group on the left, like Farmers or Bandits, to see who's in it and what they wear.");
-    public string EmptyAction => Loc.T("Scan my mods");
-    [RelayCommand] private Task Scan() => shell.ScanAsync();
-}
-
-/// <summary>Outfits (PLAN §10.5). Placeholder: empty state #2 from 05 §4.2.</summary>
-public sealed partial class OutfitsViewModel(IShellActions shell) : PageViewModel(Loc.T("Outfits"), Loc.T("Every outfit your mods add, and who wears it."))
-{
-    public string EmptyTitle => Loc.T("No outfits yet");
-    public string EmptyText => Loc.T("We haven't looked at your mods yet. Scan my mods finds every outfit you have installed. Nothing is changed.");
-    public string EmptyAction => Loc.T("Scan my mods");
-    public override string PrimaryActionText => EmptyAction;
-    public override Task PrimaryAsync() => shell.ScanAsync();
-    [RelayCommand] private Task Scan() => shell.ScanAsync();
+    /// <summary>Opens onboarding again to pick another game setup.</summary>
+    void ChangeSetup();
 }
 
 /// <summary>Rules (PLAN §10.7). Placeholder: empty state #10 from 05 §4.2.</summary>
@@ -62,8 +43,11 @@ public sealed record TextSizeOption(double Scale, string Label);
 /// <summary>Settings. Real content: language (read-only list for now) and the global text size.</summary>
 public sealed partial class SettingsViewModel : PageViewModel
 {
-    public SettingsViewModel() : base(Loc.T("Settings"), Loc.T("Language, text size and where things are saved."))
+    private readonly IShellActions? shell;
+
+    public SettingsViewModel(IShellActions? shell = null) : base(Loc.T("Settings"), Loc.T("Language, text size and where things are saved."))
     {
+        this.shell = shell;
         TextSizes = FontScale.Steps.Select(s => new TextSizeOption(s, Loc.F($"{s * 100:0} %"))).ToList();
         SelectedTextSize = TextSizes.OrderBy(t => Math.Abs(t.Scale - FontScale.Current)).First();
         Languages = Loc.Languages;
@@ -74,6 +58,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     public IReadOnlyList<LanguageOption> Languages { get; }
     [ObservableProperty] public partial TextSizeOption SelectedTextSize { get; set; }
     [ObservableProperty] public partial LanguageOption SelectedLanguage { get; set; }
+    [RelayCommand] private void ChangeSetup() => shell?.ChangeSetup();
+
     public string LanguageNote => Loc.T("The new language is used the next time the app starts.");
 
     partial void OnSelectedTextSizeChanged(TextSizeOption value)

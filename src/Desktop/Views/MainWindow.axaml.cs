@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Bubble);
         NavList.AddHandler(KeyDownEvent, OnNavKeyDown, RoutingStrategies.Tunnel);
+        Activated += (_, _) => Vm?.CheckForChanges();
     }
 
     private MainWindowViewModel? Vm => DataContext as MainWindowViewModel;

@@ -10,11 +10,153 @@
       <TextBlock Classes="page-title" Text="{Binding Title}" />
       <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
     </StackPanel>
-    <Grid ColumnDefinitions="260,*">
-      <c:Card Padding="10" Header="{l:Tr 'Groups'}">
-        <c:CategoryTree DataContext="{Binding Groups}" />
-      </c:Card>
-      <c:EmptyState Grid.Column="1" Title="{Binding EmptyTitle}" Text="{Binding EmptyText}" ActionText="{Binding EmptyAction}" Command="{Binding ScanCommand}" />
-    </Grid>
+
+    <!-- Search and filters (PLAN §10.4) -->
+    <WrapPanel DockPanel.Dock="Top" Margin="{DynamicResource GapBelowM}" IsVisible="{Binding Host.IsReady}">
+      <TextBox Name="SearchBox" Text="{Binding SearchText}" Width="260" Margin="0,0,8,4" PlaceholderText="{l:Tr 'Search people…'}"
+               AutomationProperties.Name="{l:Tr 'Search people'}" />
+      <AutoCompleteBox Name="NamedPicker" ItemsSource="{Binding NamedCharacters}" SelectedItem="{Binding SelectedNamed}" Width="260"
+                       FilterMode="Contains" MinimumPrefixLength="0" Margin="0,0,16,4" PlaceholderText="{l:Tr 'Named character…'}"
+                       AutomationProperties.Name="{l:Tr 'Find a named character'}" />
+      <TextBlock Classes="muted" Text="{l:Tr 'Show:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
+      <ComboBox Name="ShowFilter" ItemsSource="{Binding ShowOptions}" SelectedItem="{Binding SelectedShow}" MinWidth="160" Margin="0,0,8,4"
+                AutomationProperties.Name="{l:Tr 'Show everyone or only named characters'}" />
+      <ComboBox Name="SexFilter" ItemsSource="{Binding SexOptions}" SelectedItem="{Binding SelectedSex}" MinWidth="160" Margin="0,0,0,4"
+                AutomationProperties.Name="{l:Tr 'Show women, men or both'}" />
+    </WrapPanel>
+
+    <Panel>
+      <!-- Loading -->
+      <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Host.IsLoading}">
+        <c:LoadingIcon Width="48" Height="48" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding Host.ProgressText}" HorizontalAlignment="Center" />
+        <ProgressBar Width="280" Minimum="0" Maximum="100" Value="{Binding Host.Progress}" AutomationProperties.Name="{Binding Host.ProgressText}" />
+      </StackPanel>
+
+      <!-- Error -->
+      <c:NoticeCard Severity="Blocking" MaxWidth="560" VerticalAlignment="Center" IsVisible="{Binding Host.IsFailed}"
+                    Title="{Binding Host.ErrorText}" Details="{Binding Host.ErrorDetails}" Actions="{Binding ErrorActions}" />
+
+      <!-- Nothing scanned yet -->
+      <c:EmptyState IsVisible="{Binding Host.IsEmpty}" Title="{Binding EmptyTitle}" Text="{Binding EmptyText}"
+                    ActionText="{Binding EmptyAction}" Command="{Binding ScanCommand}" />
+
+      <!-- Ready: groups · people · detail -->
+      <Grid ColumnDefinitions="260,*,330" IsVisible="{Binding Host.IsReady}">
+        <c:Card Padding="10" Header="{l:Tr 'Groups'}" Margin="0,0,12,0">
+          <c:CategoryTree Name="GroupTree" DataContext="{Binding Groups}" />
+        </c:Card>
+
+        <DockPanel Grid.Column="1" Margin="0,0,12,0">
+          <TabStrip DockPanel.Dock="Top" Name="Tabs" SelectedIndex="{Binding SelectedTab}" AutomationProperties.Name="{l:Tr 'Who to show'}">
+            <TabStripItem Content="{Binding NotDressedTabText}" AutomationProperties.Name="{Binding NotDressedTabText}" />
+            <TabStripItem Content="{Binding DressedTabText}" AutomationProperties.Name="{Binding DressedTabText}" />
+          </TabStrip>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="2*,1.6*,1.3*,28" Margin="12,8,12,4">
+            <TextBlock Classes="caption" Text="{l:Tr 'Name'}" />
+            <TextBlock Grid.Column="1" Classes="caption" Text="{l:Tr 'Group'}" />
+            <TextBlock Grid.Column="2" Classes="caption" Text="{l:Tr 'From mod'}" />
+          </Grid>
+          <TextBlock DockPanel.Dock="Bottom" Classes="caption" Text="{Binding SelectionText}" Margin="4,6,0,0" />
+          <Panel>
+            <ListBox Name="PeopleList" Classes="virtual-list" ItemsSource="{Binding Rows}" SelectionMode="Multiple"
+                     AutomationProperties.Name="{l:Tr 'People'}" IsVisible="{Binding HasRows}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:PersonRow">
+                  <Grid ColumnDefinitions="2*,1.6*,1.3*,28" AutomationProperties.Name="{Binding AccessibleName}" Background="Transparent">
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding GroupName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding !IsUncategorized}" Margin="0,0,8,0" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsUncategorized}" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding SuggestionText}" VerticalAlignment="Center" Classes="caption" TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                      <Button Classes="quiet" Content="{l:Tr '✓ Yes'}" Command="{Binding ConfirmCommand}" IsVisible="{Binding HasSuggestion}" Padding="6,1"
+                              AutomationProperties.Name="{l:Tr 'Yes, use the suggested group'}" />
+                      <Button Classes="quiet" Content="{l:Tr 'Change'}" Command="{Binding ChangeCommand}" Padding="6,1"
+                              AutomationProperties.Name="{l:Tr 'Choose another group'}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Mod}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Classes="muted" />
+                    <TextBlock Grid.Column="3" Text="⚠" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                               IsVisible="{Binding HasWarning}" ToolTip.Tip="{Binding WarningText}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <c:EmptyState IsVisible="{Binding HasNoRows}" Title="{Binding NoMatchTitle}" Text="{Binding NoMatchText}"
+                          ActionText="{l:Tr 'Clear search and filters'}" Command="{Binding ClearFiltersCommand}" />
+          </Panel>
+        </DockPanel>
+
+        <!-- Detail: one person or a group -->
+        <c:Card Grid.Column="2" Padding="16">
+          <DockPanel>
+            <Button DockPanel.Dock="Bottom" Name="AssignButton" Content="{Binding PrimaryActionText}" Command="{Binding AssignCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,12,0,0"
+                    AutomationProperties.Name="{l:Tr 'Give these people an outfit'}" />
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Spacing="{DynamicResource SpaceS}">
+                <!-- "Change" chooser -->
+                <Border Classes="raised" IsVisible="{Binding IsChanging}">
+                  <StackPanel Spacing="{DynamicResource SpaceS}">
+                    <TextBlock Text="{Binding ChangeTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <ComboBox Name="ChangeChoice" ItemsSource="{Binding LeafOptions}" SelectedItem="{Binding ChangeTo}" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name="{l:Tr 'Group'}" />
+                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceS}" HorizontalAlignment="Right">
+                      <Button Content="{l:Tr 'Cancel'}" Command="{Binding CancelChangeCommand}" />
+                      <Button Content="{l:Tr 'Save group'}" Command="{Binding SaveChangeCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
+                <TextBlock Classes="muted" Text="{Binding PickGroupText}" TextWrapping="Wrap" IsVisible="{Binding !HasDetail}" />
+
+                <Panel IsVisible="{Binding HasDetail}">
+                <StackPanel DataContext="{Binding Detail}" x:DataType="vm:PersonDetail" Spacing="{DynamicResource SpaceS}">
+                  <TextBlock Classes="section-header" Text="{Binding Title}" TextWrapping="Wrap" Margin="0" />
+                  <TextBlock Classes="caption" Text="{Binding Subtitle}" IsVisible="{Binding Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                  <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasSuggestion}" DataContext="{Binding Suggestion}" x:DataType="vm:PersonRow">
+                    <TextBlock Text="{Binding SuggestionText}" VerticalAlignment="Center" />
+                    <Button Classes="quiet" Content="{l:Tr '✓ Yes'}" Command="{Binding ConfirmCommand}" IsVisible="{Binding HasSuggestion}"
+                            AutomationProperties.Name="{l:Tr 'Yes, use the suggested group'}" />
+                    <Button Classes="quiet" Content="{l:Tr 'Change'}" Command="{Binding ChangeCommand}" AutomationProperties.Name="{l:Tr 'Choose another group'}" />
+                  </StackPanel>
+
+                  <TextBlock Classes="overline" Text="{l:Tr 'WEAR NOW'}" Margin="0,6,0,0" />
+                  <ItemsControl ItemsSource="{Binding WearNow}">
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <TextBlock Classes="overline" Text="{l:Tr 'RULES THAT DRESS THEM'}" Margin="0,6,0,0" />
+                  <ItemsControl ItemsSource="{Binding Rules}">
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,0,0,2" /></DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <TextBlock Classes="overline" Text="{l:Tr 'MOST LIKELY RESULT'}" Margin="0,6,0,0" />
+                  <TextBlock Text="{Binding MostLikely}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                  <ItemsControl ItemsSource="{Binding Explanations}">
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Classes="caption" Text="{Binding}" Margin="0,2,0,0" /></DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <ItemsControl ItemsSource="{Binding Notices}" Margin="0,6,0,0">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:NoticeItem">
+                        <c:NoticeCard Severity="{Binding Severity}" Title="{Binding Title}" Messages="{Binding Messages}" Actions="{Binding Actions}" Details="{Binding Details}" Margin="0,0,0,8" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <Expander Header="{l:Tr 'Technical details'}" IsVisible="{Binding HasTechnical}" HorizontalAlignment="Stretch"
+                            AutomationProperties.Name="{l:Tr 'Technical details'}">
+                    <TextBox Text="{Binding Technical}" IsReadOnly="True" TextWrapping="Wrap" FontSize="{DynamicResource FontSizeCaption}"
+                             AutomationProperties.Name="{l:Tr 'Technical details'}" />
+                  </Expander>
+                </StackPanel>
+                </Panel>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </c:Card>
+      </Grid>
+    </Panel>
   </DockPanel>
 </UserControl>
