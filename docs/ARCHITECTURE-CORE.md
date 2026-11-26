@@ -9,7 +9,7 @@ The C# namespace stays `WearableDistributor` everywhere for compatibility. Gener
 |---|---|---|---|
 | `WearableDistributor.Core` | `src/Core/` | `net10.0` | All domain logic. Mutagen 0.54.4. No WPF, no Windows-only API at compile time. |
 | `WearableDistributor` (assembly `SkyrimSPIDPatchGenerator`) | `src/Wpf/` | `net10.0-windows` | The existing WPF app: windows, theme, markup extensions. Builds anywhere with `EnableWindowsTargeting`, runs on Windows only. |
-| `sspg` | `src/Cli/` | `net10.0` | Headless CLI: `version`, `scan --data <Data> [--plugins <plugins.txt>] [--json <file>]`; `simulate`, `check`, `generate` and `demo` are stubs that return exit code 3. |
+| `sspg` | `src/Cli/` | `net10.0` | Headless CLI: `version`, `scan --data <Data> [--plugins <plugins.txt>] [--json <file>]`; `discover`, `check`, `simulate`, `demo`, `demo-build --demo <dir> --out <file>` and `generate (--setup|--data|--demo) --build <file.sspgbuild.json> --out <dir> [--dry-run]`. |
 | `WearableDistributor.Core.Tests` | `tests/Core.Tests/` | `net10.0` | xUnit v3. Runs on macOS, Linux and Windows with `dotnet test`. |
 | `WearableDistributor.IntegrationChecks` | `tests/IntegrationChecks/` | `net10.0-windows` | The historical console runner. It links `tests/Core.Tests/Checks` and `Audits` and adds the live WPF language checks. |
 | `WearableDistributor.UiPreview` | `tools/UiPreview/` | `net10.0-windows` | WPF render and layout checks. |
