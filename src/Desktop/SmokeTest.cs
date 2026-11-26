@@ -105,6 +105,61 @@ internal static class SmokeTest
         vm.Outfits.Show(vm.Host.Session.Outfits.First(o => o.Sex == WearableDistributor.Session.SexSupport.WomenOnly).Id);
         Shot("outfit-detail-warning");
 
+        // The rule wizard, Rules, Builds and the repatch dialog (PLAN §10.6–10.9), saving into a temporary folder.
+        var output = Path.Combine(Path.GetTempPath(), "sspg-smoke-out-" + Environment.ProcessId);
+        vm.Workspace.Edit(vm.Workspace.Active, "folder", b => b.OutputFolder = output);
+        window.Height = 1000;
+        var wizard = vm.OpenEditor(null)!;
+        wizard.ChooseGroups(["townsfolk.farmers", "townsfolk.hunters"]);
+        wizard.ShowWho = true;
+        Shot("wizard-who");
+        wizard.SetAlways(wizard.AlwaysPicker.Items.First(r => r.Form?.EditorId == "DemoRangerHuntressOutfit").Form);
+        wizard.GoTo(Rules.RuleEditorViewModel.CheckStep);
+        Wait(wizard.CheckNowAsync());
+        Shot("wizard-check");
+        var fix = wizard.MustFix.SelectMany(n => n.Actions).FirstOrDefault(a => a.Label.StartsWith("Only", StringComparison.Ordinal));
+        if (fix is not null) Wait(((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)fix.Command).ExecuteAsync(fix.Parameter));
+        Wait(wizard.SaveAsync());
+
+        var bandits = vm.OpenEditor(null)!;
+        bandits.ChooseGroups(["bandits.archers"]);
+        bandits.GoTo(Rules.RuleEditorViewModel.SometimesStep);
+        foreach (var outfit in bandits.SometimesPicker.Items.Where(r => r.Mod == DemoGameGenerator.BanditMod).Take(2).ToList()) bandits.AddSometimes(outfit.Form!);
+        Pump();
+        var shareRows = bandits.Shares!.Rows.Where(r => r.IsOutfit).ToList();
+        shareRows[0].TypedText = "40"; Pump(); shareRows[1].TypedText = "35"; Pump();
+        bandits.Shares.ClearDeltaChips();
+        bandits.RollCamp();
+        Shot("wizard-sometimes");
+        bandits.GoTo(Rules.RuleEditorViewModel.CheckStep);
+        Wait(bandits.CheckNowAsync());
+        Wait(bandits.SaveAsync());
+
+        vm.Navigate("rules");
+        Wait(Task.Delay(300));
+        Shot("rules");
+        vm.Navigate("builds");
+        vm.BuildsPage.Duplicate();
+        vm.BuildsPage.Selected = vm.BuildsPage.Rows.First();
+        Shot("builds");
+
+        var ini = Directory.GetFiles(output, "*_DISTR.ini").FirstOrDefault();
+        if (ini is not null)
+        {
+            File.AppendAllText(ini, "; added by hand\n");
+            Wait(vm.CheckAndSaveAsync());
+            var check = (Rules.RuleEditorViewModel)vm.CurrentPage!;
+            Wait(check.CheckNowAsync());
+            var saving = check.SaveAsync();
+            for (var i = 0; i < 400 && !vm.IsRepatchOpen; i++) { Pump(); Thread.Sleep(5); }
+            vm.Repatch?.ToggleDifferencesCommand.Execute(null);
+            Shot("repatch");
+            vm.Repatch?.Continue();
+            Wait(saving);
+        }
+        window.Height = 820;
+        try { Directory.Delete(output, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+
         // Status bar busy state, dialog, shared pieces, and 150 % text.
         vm.Navigate("people");
         vm.IsBusy = true; vm.Progress = 45; vm.StatusText = Loc.F($"Reading your mods… {427} of {948}");

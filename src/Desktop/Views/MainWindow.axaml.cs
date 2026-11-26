@@ -65,6 +65,12 @@ public partial class MainWindow : Window
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Handled || Vm is not { } vm || e.KeyModifiers != KeyModifiers.None) return;
+        if (vm.Repatch is { } repatch && !vm.Dialog.IsOpen && e.Key is Key.Escape or Key.Enter)
+        {
+            if (e.Key == Key.Escape) repatch.Cancel(); else repatch.Continue();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             if (vm.Dialog.IsOpen) vm.Dialog.Cancel();

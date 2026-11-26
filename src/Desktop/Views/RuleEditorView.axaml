@@ -1,0 +1,379 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:WearableDistributor.Desktop.Localization"
+             xmlns:c="using:WearableDistributor.Desktop.Controls"
+             xmlns:r="using:WearableDistributor.Desktop.Rules"
+             xmlns:v="using:WearableDistributor.Desktop.Views"
+             xmlns:vm="using:WearableDistributor.Desktop.ViewModels"
+             xmlns:cat="using:WearableDistributor.Desktop.Categories"
+             x:Class="WearableDistributor.Desktop.Views.RuleEditorView"
+             x:DataType="r:RuleEditorViewModel">
+  <UserControl.Styles>
+    <!-- The step marker: number (or ✓ when done) in a circle; the current step gets the accent ring. -->
+    <Style Selector="Border.step-marker">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.step-marker.current">
+      <Setter Property="Background" Value="{DynamicResource AccentDarkBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.step-marker.done">
+      <Setter Property="Background" Value="{DynamicResource AccentDarkBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+    </Style>
+    <Style Selector="Border.step-marker TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.card.step-current">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+    </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+      <Setter Property="Padding" Value="8,2,2,2" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel>
+    <!-- Title, helper and the expert toggle -->
+    <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource GapBelowM}">
+      <Button DockPanel.Dock="Right" Classes="quiet" Content="{Binding ExpertToggleText}" Command="{Binding ToggleExpertCommand}"
+              IsVisible="{Binding IsRuleEditor}" VerticalAlignment="Top" AutomationProperties.Name="{Binding ExpertToggleText}" Name="ExpertToggle" />
+      <StackPanel>
+        <TextBlock Classes="page-title" Text="{Binding Title}" />
+        <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Back / Next / Save -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0"
+            IsVisible="{Binding !IsSaved}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource SpaceS}">
+          <Button Content="{l:Tr 'Back'}" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" Name="BackButton"
+                  AutomationProperties.Name="{l:Tr 'Back to the previous step'}" />
+          <Button Classes="primary" Name="NextButton" Content="{Binding PrimaryActionText}" Command="{Binding NextCommand}" IsVisible="{Binding ShowNext}"
+                  IsEnabled="{Binding CanNext}" AutomationProperties.Name="{Binding PrimaryActionText}" />
+          <Button Classes="primary" Name="SaveButton" Content="{l:Tr 'Save to my build ✓'}" Command="{Binding SaveCommand}" IsVisible="{Binding ShowSave}"
+                  IsEnabled="{Binding CanSave}" AutomationProperties.Name="{l:Tr 'Save to my build'}" />
+        </StackPanel>
+        <TextBlock Classes="caption" Text="{Binding SaveDisabledReason}" VerticalAlignment="Center" IsVisible="{Binding ShowSave}" />
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="{DynamicResource SpaceM}" Margin="0,0,12,0">
+
+        <!-- ===== 1 Who? ===== -->
+        <Border Classes="card" Classes.step-current="{Binding Who.IsCurrent}" IsVisible="{Binding Who.IsAvailable}" Name="WhoCard">
+          <StackPanel Spacing="{DynamicResource SpaceM}">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" AutomationProperties.Name="{Binding Who.AccessibleName}">
+              <Border Classes="step-marker" Classes.current="{Binding Who.IsCurrent}" Classes.done="{Binding Who.IsDone}">
+                <TextBlock Text="{Binding Who.Marker}" />
+              </Border>
+              <TextBlock Grid.Column="1" Classes="section-header" Text="{Binding Who.Title}" Margin="10,0,16,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Who.Summary}" IsVisible="{Binding Who.IsCollapsed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="3" Classes="quiet" Content="{l:Tr 'Edit'}" Command="{Binding Who.EditCommand}" IsVisible="{Binding Who.IsCollapsed}"
+                      AutomationProperties.Name="{l:Tr 'Edit who'}" />
+            </Grid>
+            <StackPanel Spacing="{DynamicResource SpaceM}" IsVisible="{Binding Who.IsOpen}">
+              <TextBlock Classes="body" FontWeight="SemiBold" Text="{l:Tr 'Who should get new clothes?'}" />
+              <TextBlock Classes="caption" Text="{Binding NothingChosenText}" IsVisible="{Binding HasNothingChosen}" />
+              <WrapPanel>
+                <ItemsControl ItemsSource="{Binding ChosenGroups}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="cat:CategoryNode">
+                      <CheckBox IsChecked="{Binding IsChecked}" Margin="0,0,12,6" AutomationProperties.Name="{Binding AccessibleName}">
+                        <TextBlock><Run Text="{Binding Name}" /><Run Text=" (" /><Run Text="{Binding CountText}" /><Run Text=")" /></TextBlock>
+                      </CheckBox>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding NamedPicks}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="r:PersonChip">
+                      <Border Classes="chip">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                          <Button Classes="quiet" Content="✕" Command="{Binding RemoveCommand}" Padding="6,0" AutomationProperties.Name="{Binding RemoveName}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="quiet" Content="{l:Tr '+ More groups…'}" Command="{Binding ToggleMoreGroupsCommand}" Margin="0,0,8,6" Name="MoreGroups"
+                        AutomationProperties.Name="{l:Tr 'Show all groups'}" />
+                <AutoCompleteBox ItemsSource="{Binding NamedCharacters}" SelectedItem="{Binding SelectedNamed}" Width="240" FilterMode="Contains"
+                                 MinimumPrefixLength="0" Margin="0,0,0,6" PlaceholderText="{l:Tr '+ A named character…'}"
+                                 AutomationProperties.Name="{l:Tr 'Add a named character'}" />
+              </WrapPanel>
+              <c:CategoryTree DataContext="{Binding Groups}" Height="240" IsVisible="{Binding $parent[UserControl].((r:RuleEditorViewModel)DataContext).ShowMoreGroups}" Name="WhoTree" />
+
+              <WrapPanel>
+                <TextBlock Classes="muted" Text="{l:Tr 'Only:'}" VerticalAlignment="Center" Margin="0,0,8,6" />
+                <ComboBox ItemsSource="{Binding SexOptions}" SelectedItem="{Binding SelectedSex}" MinWidth="140" Margin="0,0,20,6"
+                          AutomationProperties.Name="{l:Tr 'Only women or men'}" Name="SexBox" />
+                <TextBlock Classes="muted" Text="{l:Tr 'Strength:'}" VerticalAlignment="Center" Margin="0,0,8,6" />
+                <ComboBox ItemsSource="{Binding StrengthOptions}" SelectedItem="{Binding SelectedStrength}" MinWidth="140" Margin="0,0,0,6"
+                          AutomationProperties.Name="{l:Tr 'How strong they are'}" />
+              </WrapPanel>
+              <WrapPanel>
+                <TextBlock Classes="muted" Text="{l:Tr '…but not:'}" VerticalAlignment="Center" Margin="0,0,8,6" />
+                <CheckBox Content="{l:Tr 'children'}" IsChecked="{Binding ExcludeChildren}" Margin="0,0,12,6" AutomationProperties.Name="{l:Tr 'Leave out children'}" />
+                <CheckBox Content="{l:Tr 'my followers'}" IsChecked="{Binding ExcludeFollowers}" Margin="0,0,12,6" AutomationProperties.Name="{l:Tr 'Leave out my followers'}" />
+                <CheckBox Content="{l:Tr 'essential characters'}" IsChecked="{Binding ExcludeEssential}" Margin="0,0,12,6" AutomationProperties.Name="{l:Tr 'Leave out essential characters'}" />
+                <Button Classes="quiet" Content="{l:Tr '+ someone else'}" Command="{Binding AddExclusionCommand}" Margin="0,0,8,6"
+                        AutomationProperties.Name="{l:Tr 'Leave out someone else'}" />
+                <AutoCompleteBox ItemsSource="{Binding ExclusionCandidates}" SelectedItem="{Binding SelectedExclusion}" Width="240" FilterMode="Contains"
+                                 MinimumPrefixLength="0" Margin="0,0,0,6" PlaceholderText="{l:Tr 'Who should be left out?'}" IsVisible="{Binding IsAddingExclusion}"
+                                 AutomationProperties.Name="{l:Tr 'Who should be left out?'}" />
+                <ItemsControl ItemsSource="{Binding ExcludedPicks}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="r:PersonChip">
+                      <Border Classes="chip">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                          <Button Classes="quiet" Content="✕" Command="{Binding RemoveCommand}" Padding="6,0" AutomationProperties.Name="{Binding RemoveName}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </WrapPanel>
+
+              <!-- Live count with examples (05 pattern 4) -->
+              <Border Classes="raised" IsVisible="{Binding HasMatches}">
+                <StackPanel Spacing="{DynamicResource SpaceS}">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="link" Content="{l:Tr 'See who'}" Command="{Binding ToggleWhoCommand}"
+                            AutomationProperties.Name="{l:Tr 'See who this affects'}" />
+                    <TextBlock Name="CountLine" Text="{Binding CountText}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" />
+                  </DockPanel>
+                  <ListBox Classes="virtual-list" ItemsSource="{Binding MatchedNames}" Height="160" IsVisible="{Binding ShowWho}"
+                           AutomationProperties.Name="{l:Tr 'People this rule affects'}" />
+                </StackPanel>
+              </Border>
+              <c:NoticeCard Severity="Fyi" Title="{l:Tr 'No one matches'}" Messages="{Binding NoMatchMessages}" IsVisible="{Binding HasNoMatches}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- ===== 2 Always gets ===== -->
+        <Border Classes="card" Classes.step-current="{Binding Always.IsCurrent}" IsVisible="{Binding Always.IsAvailable}" Name="AlwaysCard">
+          <StackPanel Spacing="{DynamicResource SpaceM}">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" AutomationProperties.Name="{Binding Always.AccessibleName}">
+              <Border Classes="step-marker" Classes.current="{Binding Always.IsCurrent}" Classes.done="{Binding Always.IsDone}">
+                <TextBlock Text="{Binding Always.Marker}" />
+              </Border>
+              <TextBlock Grid.Column="1" Classes="section-header" Text="{Binding Always.Title}" Margin="10,0,16,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Always.Summary}" IsVisible="{Binding Always.IsCollapsed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="3" Classes="quiet" Content="{l:Tr 'Edit'}" Command="{Binding Always.EditCommand}" IsVisible="{Binding Always.IsCollapsed}"
+                      AutomationProperties.Name="{l:Tr 'Edit what everyone wears'}" />
+            </Grid>
+            <StackPanel Spacing="{DynamicResource SpaceM}" IsVisible="{Binding Always.IsOpen}">
+              <TextBlock Classes="body" FontWeight="SemiBold" Text="{l:Tr 'Everyone in this rule will wear:'}" />
+              <Border Classes="raised" IsVisible="{Binding HasAlways}">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="quiet" Content="{l:Tr 'Remove'}" Command="{Binding ClearAlwaysCommand}"
+                          AutomationProperties.Name="{l:Tr 'Remove this outfit'}" />
+                  <TextBlock Text="{Binding AlwaysName}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
+              <TextBlock Classes="caption" Text="{Binding AlwaysHelp}" />
+              <v:OutfitPickerView DataContext="{Binding AlwaysPicker}" Name="AlwaysPickerView" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- ===== 3 Sometimes gets ===== -->
+        <Border Classes="card" Classes.step-current="{Binding Sometimes.IsCurrent}" IsVisible="{Binding Sometimes.IsAvailable}" Name="SometimesCard">
+          <StackPanel Spacing="{DynamicResource SpaceM}">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" AutomationProperties.Name="{Binding Sometimes.AccessibleName}">
+              <Border Classes="step-marker" Classes.current="{Binding Sometimes.IsCurrent}" Classes.done="{Binding Sometimes.IsDone}">
+                <TextBlock Text="{Binding Sometimes.Marker}" />
+              </Border>
+              <TextBlock Grid.Column="1" Classes="section-header" Text="{Binding Sometimes.Title}" Margin="10,0,16,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Sometimes.Summary}" IsVisible="{Binding Sometimes.IsCollapsed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="3" Classes="quiet" Content="{l:Tr 'Edit'}" Command="{Binding Sometimes.EditCommand}" IsVisible="{Binding Sometimes.IsCollapsed}"
+                      AutomationProperties.Name="{l:Tr 'Edit what some people get'}" />
+            </Grid>
+            <StackPanel Spacing="{DynamicResource SpaceM}" IsVisible="{Binding Sometimes.IsOpen}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceS}">
+                <RadioButton Classes="choice" GroupName="SometimesMode" IsChecked="{Binding IsPickOne}" Content="{l:Tr 'Pick one at random'}"
+                             HorizontalAlignment="Left" AutomationProperties.Name="{l:Tr 'Pick one at random'}" />
+                <RadioButton Classes="choice" GroupName="SometimesMode" IsChecked="{Binding IsExtras}" Content="{l:Tr 'Extras, each on its own chance'}"
+                             HorizontalAlignment="Left" AutomationProperties.Name="{l:Tr 'Extras, each on its own chance'}" />
+              </StackPanel>
+              <TextBlock Classes="caption" Text="{Binding ModeHelp}" />
+
+              <StackPanel Spacing="{DynamicResource SpaceM}" IsVisible="{Binding IsPickOne}">
+                <TextBlock Classes="caption" Text="{Binding SometimesEmptyText}" IsVisible="{Binding HasNoShares}" />
+                <c:ShareSliderList DataContext="{Binding Shares}" IsVisible="{Binding $parent[UserControl].((r:RuleEditorViewModel)DataContext).HasShares}" Name="SharesList" />
+                <TextBlock Classes="caption" Text="{Binding ShareCountsText}" IsVisible="{Binding HasShares}" />
+                <Button Content="{l:Tr '+ Add outfit'}" Command="{Binding StartAddSometimesCommand}" HorizontalAlignment="Left" Name="AddSometimes"
+                        AutomationProperties.Name="{l:Tr 'Add an outfit to pick from'}" />
+                <v:OutfitPickerView DataContext="{Binding SometimesPicker}" IsVisible="{Binding $parent[UserControl].((r:RuleEditorViewModel)DataContext).IsAddingSometimes}" />
+                <StackPanel Spacing="{DynamicResource SpaceXs}" IsVisible="{Binding HasShares}">
+                  <TextBlock Classes="body" Text="{l:Tr 'Each person keeps their pick:'}" />
+                  <WrapPanel>
+                    <RadioButton GroupName="Stability" IsChecked="{Binding IsStable}" Content="{l:Tr 'for this character'}" IsVisible="{Binding SupportsStable}"
+                                 Margin="0,0,16,0" AutomationProperties.Name="{l:Tr 'Keep the pick for this character'}" />
+                    <RadioButton GroupName="Stability" IsChecked="{Binding IsReRoll}" Content="{l:Tr 're-roll every game start'}"
+                                 AutomationProperties.Name="{l:Tr 'Pick again every game start'}" />
+                  </WrapPanel>
+                  <TextBlock Classes="caption" Text="{Binding StabilityNote}" IsVisible="{Binding !SupportsStable}" />
+                </StackPanel>
+                <StackPanel Spacing="{DynamicResource SpaceS}" IsVisible="{Binding HasShares}">
+                  <Button Content="{l:Tr 'Roll a random camp'}" Command="{Binding RollCampCommand}" HorizontalAlignment="Left"
+                          AutomationProperties.Name="{l:Tr 'Roll a random camp: show what 12 random people would get'}" />
+                  <ItemsControl ItemsSource="{Binding Camp}" IsVisible="{Binding HasCamp}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="r:CampFigure">
+                        <Border Classes="chip" Padding="6,2" AutomationProperties.Name="{Binding AccessibleName}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border Width="10" Height="16" CornerRadius="3" Background="{Binding Brush}" VerticalAlignment="Center" />
+                            <TextBlock Classes="caption" Text="{Binding Label}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Spacing="{DynamicResource SpaceM}" IsVisible="{Binding IsExtras}">
+                <ItemsControl ItemsSource="{Binding ExtraRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="r:ExtraRow">
+                      <Border Classes="raised" Margin="0,0,0,8">
+                        <StackPanel Spacing="{DynamicResource SpaceS}">
+                          <c:ShareBar Caption="{Binding Caption}" Segments="{Binding Segments}" />
+                          <Grid ColumnDefinitions="*,Auto">
+                            <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Chance}" AutomationProperties.Name="{Binding AccessibleName}" />
+                            <Button Grid.Column="1" Classes="quiet" Content="✕" Command="{Binding RemoveCommand}" Margin="8,0,0,0"
+                                    AutomationProperties.Name="{l:Tr 'Remove this item'}" />
+                          </Grid>
+                          <TextBlock Classes="caption" Text="{Binding Text}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding BothText}" FontWeight="SemiBold" IsVisible="{Binding BothText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <Button Content="{l:Tr '+ Add a clothing piece'}" Command="{Binding StartAddExtraCommand}" HorizontalAlignment="Left"
+                        AutomationProperties.Name="{l:Tr 'Add a clothing piece with its own chance'}" />
+                <v:OutfitPickerView DataContext="{Binding PiecesPicker}" IsVisible="{Binding $parent[UserControl].((r:RuleEditorViewModel)DataContext).IsAddingExtra}" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- ===== 4 Check & save ===== -->
+        <Border Classes="card" Classes.step-current="{Binding Check.IsCurrent}" Name="CheckCard">
+          <StackPanel Spacing="{DynamicResource SpaceM}">
+            <Grid ColumnDefinitions="Auto,Auto,*" AutomationProperties.Name="{Binding Check.AccessibleName}">
+              <Border Classes="step-marker" Classes.current="{Binding Check.IsCurrent}" Classes.done="{Binding Check.IsDone}">
+                <TextBlock Text="{Binding Check.Marker}" />
+              </Border>
+              <TextBlock Grid.Column="1" Classes="section-header" Text="{Binding Check.Title}" Margin="10,0,16,0" VerticalAlignment="Center" />
+            </Grid>
+            <StackPanel Spacing="{DynamicResource SpaceM}" IsVisible="{Binding Check.IsOpen}">
+              <StackPanel Spacing="{DynamicResource SpaceXs}" IsVisible="{Binding IsRuleEditor}">
+                <TextBlock Classes="muted" Text="{l:Tr 'Name of this rule'}" />
+                <TextBox Text="{Binding RuleName}" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"
+                         PlaceholderText="{l:Tr 'A name you will recognise, e.g. Farmers – everyday'}" AutomationProperties.Name="{l:Tr 'Name of this rule'}" />
+              </StackPanel>
+
+              <StackPanel Spacing="{DynamicResource SpaceXs}">
+                <TextBlock Classes="muted" Text="{l:Tr 'In plain words:'}" />
+                <TextBlock Name="PlainSummary" Text="{Binding PlainSummary}" TextWrapping="Wrap" FontWeight="SemiBold" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceS}" IsVisible="{Binding IsChecking}">
+                <c:LoadingIcon Width="20" Height="20" />
+                <TextBlock Classes="caption" Text="{l:Tr 'Checking…'}" VerticalAlignment="Center" />
+              </StackPanel>
+              <c:NoticeCard Severity="Fyi" Title="{Binding CheckError}" IsVisible="{Binding CheckError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+              <TextBlock Name="CheckCounts" Text="{Binding CheckCountsText}" Classes="body" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+              <TextBlock Text="{Binding AllClearText}" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
+                         IsVisible="{Binding AllClearText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <ItemsControl Name="MustFixList" ItemsSource="{Binding MustFix}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:NoticeItem">
+                    <c:NoticeCard Severity="{Binding Severity}" Title="{Binding Title}" Messages="{Binding Messages}" Actions="{Binding Actions}" Details="{Binding Details}" Margin="0,0,0,8" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl Name="ShouldFixList" ItemsSource="{Binding ShouldFix}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:NoticeItem">
+                    <c:NoticeCard Severity="{Binding Severity}" Title="{Binding Title}" Messages="{Binding Messages}" Actions="{Binding Actions}" Details="{Binding Details}" Margin="0,0,0,8" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl Name="GoodToKnowList" ItemsSource="{Binding GoodToKnow}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:NoticeItem">
+                    <c:NoticeCard Severity="{Binding Severity}" Title="{Binding Title}" Messages="{Binding Messages}" Actions="{Binding Actions}" Details="{Binding Details}" Margin="0,0,0,8" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Classes="link" Content="{Binding IgnoredCountText}" Command="{Binding ToggleIgnoredCommand}" HorizontalAlignment="Left"
+                      AutomationProperties.Name="{l:Tr 'Show the warnings you chose to ignore'}" />
+              <ItemsControl ItemsSource="{Binding IgnoredItems}" IsVisible="{Binding ShowIgnored}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:NoticeItem">
+                    <c:NoticeCard Severity="{Binding Severity}" Title="{Binding Title}" Messages="{Binding Messages}" Actions="{Binding Actions}" Details="{Binding Details}" Margin="0,0,0,8" Opacity="0.75" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
+                <TextBlock Classes="muted" Text="{l:Tr 'Saves to:'}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="1" Name="FolderText" Text="{Binding OutputFolderText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding OutputFolderText}" />
+                <Button Grid.Column="2" Content="{l:Tr 'Change folder…'}" Command="{Binding ChangeFolderCommand}" Margin="8,0,0,0"
+                        AutomationProperties.Name="{l:Tr 'Change the folder this build saves to'}" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Classes="muted" Text="{l:Tr 'What changes:'}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="1" Name="PeopleDiff" Text="{Binding PeopleDiffText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button Grid.Column="2" Classes="quiet" Content="{l:Tr 'Show file changes'}" Command="{Binding ToggleFileChangesCommand}" Margin="8,0,0,0"
+                        AutomationProperties.Name="{l:Tr 'Show file changes'}" />
+              </Grid>
+              <TextBox Classes="mono" Name="FileChanges" Text="{Binding FileChangesText}" Height="240" IsVisible="{Binding ShowFileChanges}"
+                       AutomationProperties.Name="{l:Tr 'File changes'}" />
+
+              <Expander Header="{l:Tr 'Advanced'}" IsVisible="{Binding IsExpert}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Advanced'}">
+                <StackPanel Spacing="{DynamicResource SpaceS}">
+                  <TextBlock Classes="caption" Text="{l:Tr 'The lines written into the distribution file for this rule (read-only). The app writes them; you never have to.'}" />
+                  <TextBox Classes="mono" Name="CompiledLines" Text="{Binding CompiledLinesText}" Height="200" AutomationProperties.Name="{l:Tr 'Written lines'}" />
+                </StackPanel>
+              </Expander>
+            </StackPanel>
+            <c:NoticeCard Name="ResultCard" Severity="{Binding Result.Severity, FallbackValue=Fyi}" Title="{Binding Result.Title, FallbackValue=''}"
+                          Messages="{Binding Result.Messages, FallbackValue={x:Null}}" Actions="{Binding Result.Actions, FallbackValue={x:Null}}"
+                          Details="{Binding Result.Details, FallbackValue={x:Null}}" IsVisible="{Binding HasResult}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

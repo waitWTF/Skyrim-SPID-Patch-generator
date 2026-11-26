@@ -34,8 +34,8 @@ public sealed partial class PersonRow(SessionNpc npc, PeopleViewModel owner) : O
     public string GroupName => Record.CategoryId == TaxonomyTree.UncategorizedId ? Loc.T("Uncategorized") : GameSession.CategoryName(Record.CategoryId);
     public string Mod => Record.SourceMod;
     public string SexWord => Record.Sex switch { NpcSex.Female => Loc.T("Woman"), NpcSex.Male => Loc.T("Man"), _ => Loc.T("Varies") };
-    public bool HasWarning => !Npc.Dress.HasEverydayOutfit || Npc.Dress.Rules.Any(r => !r.CanWear);
-    public string WarningText => !Npc.Dress.HasEverydayOutfit
+    public bool HasWarning => !owner.DressOf(Npc).HasEverydayOutfit || owner.DressOf(Npc).Rules.Any(r => !r.CanWear);
+    public string WarningText => !owner.DressOf(Npc).HasEverydayOutfit
         ? Loc.T("No everyday outfit – rules can't change what they wear.")
         : Loc.T("A rule skips them: its outfit has no model for their race.");
     public bool IsUncategorized => Record.CategoryId == TaxonomyTree.UncategorizedId;
@@ -47,6 +47,8 @@ public sealed partial class PersonRow(SessionNpc npc, PeopleViewModel owner) : O
 
     [RelayCommand] private void Confirm() => owner.ConfirmSuggestion(this);
     [RelayCommand] private void Change() => owner.StartChange(this);
+
+    public void RefreshDress() { OnPropertyChanged(nameof(HasWarning)); OnPropertyChanged(nameof(WarningText)); OnPropertyChanged(nameof(AccessibleName)); }
 
     /// <summary>Category or suggestion changed: refresh the bound texts.</summary>
     public void Refresh()
@@ -154,6 +156,7 @@ public sealed partial class PeopleViewModel : PageViewModel
     private void Load()
     {
         var session = host.Session;
+        simulation = null;
         allRows = session.Npcs.Select(n => new PersonRow(n, this)).ToList();
         NamedCharacters = session.Npcs.Where(n => n.Record.IsUnique)
             .Select(n => new NamedCharacterOption(Loc.F($"{n.Name} · from {n.Record.SourceMod}"), n)).ToList();
@@ -204,10 +207,23 @@ public sealed partial class PeopleViewModel : PageViewModel
         SearchText = ""; debounce.Stop();
         SelectedShow = ShowOptions[0]; SelectedSex = SexOptions[0];
         Groups.Selected = null;
-        SelectedTab = row.Npc.Dress.IsDressedByRule ? 1 : 0;
+        SelectedTab = DressOf(row.Npc).IsDressedByRule ? 1 : 0;
         ApplyFilter();
         SetSelection([row]);
         FocusRow = row;
+    }
+
+    private BuildSimulation? simulation;
+
+    /// <summary>What a person will most likely wear: with the active build's rules (saved or not) once simulated.</summary>
+    public CurrentDress DressOf(SessionNpc npc) => simulation is { } s && s.Dress.ContainsKey(npc.Key) ? s.DressOf(npc.Key) : npc.Dress;
+
+    /// <summary>The active build's rules simulated over everyone (null = the files on disk only).</summary>
+    public void SetSimulation(BuildSimulation? value)
+    {
+        simulation = value;
+        foreach (var row in allRows) row.RefreshDress();
+        ApplyFilter();
     }
 
     /// <summary>Runs a pending search now (tests, Enter in the search box).</summary>
@@ -231,10 +247,10 @@ public sealed partial class PeopleViewModel : PageViewModel
     {
         if (!ready) return;
         var matching = Filtered().ToList();
-        var dressed = matching.Count(r => r.Npc.Dress.IsDressedByRule);
+        var dressed = matching.Count(r => DressOf(r.Npc).IsDressedByRule);
         NotDressedTabText = Loc.F($"No outfit rule yet ({(matching.Count - dressed).ToString("N0", Loc.Culture)})");
         DressedTabText = Loc.F($"Already dressed by a rule ({dressed.ToString("N0", Loc.Culture)})");
-        Rows = matching.Where(r => r.Npc.Dress.IsDressedByRule == (SelectedTab == 1)).ToList();
+        Rows = matching.Where(r => DressOf(r.Npc).IsDressedByRule == (SelectedTab == 1)).ToList();
         OnPropertyChanged(nameof(HasRows)); OnPropertyChanged(nameof(HasNoRows));
         selected = selected.Where(Rows.Contains).ToList();
         UpdateDetail();
@@ -332,7 +348,7 @@ public sealed class PersonDetail
 
     public static PersonDetail ForPerson(PersonRow row, PeopleViewModel page)
     {
-        var npc = row.Npc; var dress = npc.Dress; var record = npc.Record;
+        var npc = row.Npc; var dress = page.DressOf(npc); var record = npc.Record;
         var rules = dress.Rules.Select(r => r.CanWear
             ? Loc.F($"{r.OutfitName} · {GameSession.AboutOutOf100(r.WinProbability)} · from {r.ProvidingMod}")
             : Loc.F($"{r.OutfitName} · skipped, no model for their race · from {r.ProvidingMod}")).ToList();
@@ -362,13 +378,13 @@ public sealed class PersonDetail
     public static PersonDetail ForGroup(string title, IReadOnlyList<PersonRow> rows, PeopleViewModel page)
     {
         var people = rows.Select(r => r.Npc).ToList();
-        var wear = people.GroupBy(n => n.Dress.EverydayOutfit ?? Loc.T("No everyday outfit"))
+        var wear = people.GroupBy(n => page.DressOf(n).EverydayOutfit ?? Loc.T("No everyday outfit"))
             .OrderByDescending(g => g.Count()).Take(4).Select(g => Loc.F($"{g.Key} · {g.Count()}")).ToList();
-        var rules = people.SelectMany(n => n.Dress.Rules.Where(r => r.Applies).Select(r => (n, r)))
+        var rules = people.SelectMany(n => page.DressOf(n).Rules.Where(r => r.Applies).Select(r => (n, r)))
             .GroupBy(x => (x.r.OutfitName, x.r.ProvidingMod))
             .OrderByDescending(g => g.Count())
             .Select(g => Loc.F($"{g.Key.OutfitName} · {GameSession.AboutOutOf100(g.Average(x => x.r.WinProbability))} · from {g.Key.ProvidingMod} · {g.Select(x => x.n).Distinct().Count()} people")).ToList();
-        var changed = people.Count(n => !n.Dress.MostLikely.KeepsOwn);
+        var changed = people.Count(n => !page.DressOf(n).MostLikely.KeepsOwn);
         return new PersonDetail
         {
             Title = title,
@@ -383,15 +399,15 @@ public sealed class PersonDetail
     private static IReadOnlyList<NoticeItem> BuildNotices(IReadOnlyList<SessionNpc> people, PeopleViewModel page)
     {
         var list = new List<NoticeItem>();
-        var noOutfit = people.Count(n => !n.Dress.HasEverydayOutfit);
+        var noOutfit = people.Count(n => !page.DressOf(n).HasEverydayOutfit);
         if (noOutfit > 0)
             list.Add(new NoticeItem(NoticeSeverity.Fyi,
                 people.Count == 1 ? Loc.T("No everyday outfit – rules can't change what they wear.") : Loc.F($"{noOutfit} have no everyday outfit – rules can't change them."),
                 [], [new NoticeAction(Loc.T("Why?"), page.WhyNoOutfitCommand)]));
-        var skipped = people.Where(n => n.Dress.HasEverydayOutfit && n.Dress.Rules.Any(r => !r.CanWear)).ToList();
+        var skipped = people.Where(n => page.DressOf(n).HasEverydayOutfit && page.DressOf(n).Rules.Any(r => !r.CanWear)).ToList();
         if (skipped.Count > 0)
         {
-            var outfits = string.Join(", ", skipped.SelectMany(n => n.Dress.Rules.Where(r => !r.CanWear).Select(r => r.OutfitName)).Distinct());
+            var outfits = string.Join(", ", skipped.SelectMany(n => page.DressOf(n).Rules.Where(r => !r.CanWear).Select(r => r.OutfitName)).Distinct());
             list.Add(new NoticeItem(NoticeSeverity.ShouldFix,
                 people.Count == 1 ? Loc.F($"A rule would give {outfits}, but it has no model for their race, so it skips them.")
                     : Loc.F($"{skipped.Count} are skipped by a rule for {outfits}: it has no model for their race."),

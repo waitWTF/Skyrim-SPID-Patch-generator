@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:WearableDistributor.Desktop.Localization"
+             xmlns:r="using:WearableDistributor.Desktop.Rules"
+             x:Class="WearableDistributor.Desktop.Views.OutfitPickerView"
+             x:DataType="r:OutfitPickerViewModel">
+  <!-- Searchable outfit list grouped by mod (05 pattern 1/24): name, "from mod", sex badge and a safety chip, all in words. -->
+  <DockPanel>
+    <TextBox DockPanel.Dock="Top" Text="{Binding SearchText}" PlaceholderText="{Binding Placeholder}" Margin="{DynamicResource GapBelowS}"
+             AutomationProperties.Name="{Binding Placeholder}" />
+    <TextBlock DockPanel.Dock="Top" Classes="caption" IsVisible="{Binding IsEmpty}"
+               Text="{l:Tr 'Your mods do not add any outfits yet. Install an outfit mod, then scan again.'}" />
+    <ListBox Name="List" Classes="virtual-list" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Height="220"
+             AutomationProperties.Name="{l:Tr 'Outfits'}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="r:OutfitPickRow">
+          <Panel AutomationProperties.Name="{Binding AccessibleName}">
+            <TextBlock Classes="overline" Text="{Binding Title}" IsVisible="{Binding IsHeader}" VerticalAlignment="Center" />
+            <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding IsItem}">
+              <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0,8,0" />
+              <TextBlock Grid.Column="1" Classes="caption" Text="{Binding SexBadge}" VerticalAlignment="Center" Margin="0,0,12,0" />
+              <TextBlock Grid.Column="2" Classes="caption" Text="{Binding SafetyChip}" VerticalAlignment="Center" MinWidth="96"
+                         Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding NeedsLook}" />
+              <TextBlock Grid.Column="2" Classes="caption" Text="{Binding SafetyChip}" VerticalAlignment="Center" MinWidth="96"
+                         IsVisible="{Binding LooksFine}" />
+            </Grid>
+          </Panel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

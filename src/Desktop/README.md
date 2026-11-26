@@ -45,6 +45,11 @@ dotnet test tests/Desktop.Tests                                    # Avalonia.He
 | `ISetupCandidatesProvider` | `FindAsync`, `ScanAsync`. The real one is `SessionSetupCandidatesProvider` (discovery, demo, chosen folder); `FakeSetupCandidatesProvider` stays for illustrative screenshots and tests. |
 | `SessionHost` (`Session/`) | The app's one Core `GameSession` plus UI state: `State` (None / Loading / Ready / Failed), `Progress`, `ProgressText`, `ErrorText`, `HasChanges`; events `Opened`, `CategoriesChanged`. `OpenAsync`, `RescanAsync`, `CheckForChanges`, `RememberSetup`. Pages bind `Host.IsLoading` / `IsFailed` / `IsEmpty` / `IsReady` for their states (§10.10). |
 | `NoticeItem` | A notice as data (`Severity`, `Title`, `Messages`, `Actions`, `Details`) for an `ItemsControl` whose template is a `NoticeCard`. |
+| `BuildWorkspace` (`Rules/`) | The builds over Core's `BuildStore` (settings.json next to session.json): `Active`, `Builds`, `Edit(build, label, change)` and `Commit(draft, label)` record a global undo/redo history (`Undo`, `Redo`); `EnvironmentAsync` wraps `GameSession.BuildEnvironment()`; `Resolve`, `NeedsRepatch`, `Summary`. Event `Changed`. |
+| `RuleEditorViewModel` (`Rules/`) | The wizard (PLAN §10.6) on a copy of the active build: steps Who? / Always gets / Sometimes gets / Check & save (`WizardStep` collapses to a summary + [Edit]), expert view, `CheckNowAsync` (CheckBuild + Plan in the background), fixes, overlap choices, ignore, `SaveAsync` (Plan → repatch question → Apply → Commit). With no rule it is the whole-build Check & save. |
+| `OutfitPickerViewModel` + `OutfitPickerView` | Searchable outfit (or clothing-piece) list grouped by mod, with sex badge and safety chip; raises `Picked`. |
+| `RepatchViewModel` | The hand-edited-file question (PLAN §10.9), shown by the shell's `RepatchLayer`; `Result` is the `HandEditChoice` or null. |
+| `TextBox.mono` | Read-only monospace preview for diffs and written lines (`MonoFontFamily`). |
 | Sub-tabs | `TabStrip` + `TabStripItem` (styled like `TabItem`) above a list, bound to `SelectedIndex`; labels carry counts ("Given out (3)"). |
 
 ## Virtual lists (50k rows)
