@@ -51,7 +51,7 @@ public sealed class BuildStoreTests
         store.LinkProfile(copy.Id, "/mo2", "Survival");
         Assert.Equal("Survival", store.Find(copy.Id).Mo2ProfileLink!.Profile);
         store.SetPriority(copy.Id, 5);
-        Assert.Equal("SSPG_05_SurvivalRun_DISTR.ini", store.Find(copy.Id).Files.Ini);
+        Assert.Equal("!SSPG_05_SurvivalRun_DISTR.ini", store.Find(copy.Id).Files.Ini);
         Assert.Throws<ArgumentOutOfRangeException>(() => store.SetPriority(copy.Id, 100));
 
         // Once written, the file names are frozen.

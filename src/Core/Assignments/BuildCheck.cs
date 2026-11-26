@@ -84,7 +84,7 @@ public static partial class AssignmentCompiler
     {
         var options = compiled.Build.SpidTarget.ToOptions();
         var ini = WriteIni(compiled).Text;
-        var files = environment.OtherDistrFiles.Where(f => !Path.GetFileName(f.Path).Equals(compiled.Build.Files.Ini, StringComparison.OrdinalIgnoreCase))
+        var files = environment.OtherDistrFiles.Where(f => !BuildFileNames.IsOwnIni(compiled.Build, f.Path))
             .Append(new SpidSourceFile(compiled.Build.Files.Ini, ini))
             .Select(f => SpidParser.ParseFile(f.Path, f.Content, options)).ToList();
         return SpidOptimizer.Analyze(files, options, environment.World.Resolver, environment.World.Actors, environment.CanWear());

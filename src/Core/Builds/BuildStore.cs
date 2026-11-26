@@ -110,6 +110,17 @@ public sealed class BuildStore
         Save();
     }
 
+    /// <summary>
+    /// Turns "my rules win over other mods" on or off. After a save this renames the build's files on the next save
+    /// (the plan lists the old files as removed and the new ones as added; a backup is made first).
+    /// </summary>
+    public void SetWinsOverOtherMods(string id, bool wins)
+    {
+        var build = Find(id);
+        build.WinsOverOtherMods = wins;
+        Save();
+    }
+
     public void LinkProfile(string id, string instance, string profile)
     {
         var build = Find(id);

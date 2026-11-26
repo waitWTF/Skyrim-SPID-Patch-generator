@@ -41,8 +41,8 @@ public sealed class DemoEndToEndTests
         Assert.Equal(CliProgram.Ok, generated.Code);
         Assert.Contains("Safety check:", generated.Out);
         Assert.Contains("40 of 100 wear Scrap Plate", generated.Out);
-        Assert.True(File.Exists(Path.Combine(output, "SSPG_10_DemoBuild_DISTR.ini")));
-        Assert.True(File.Exists(Path.Combine(output, "SSPG_10_DemoBuild.manifest.json")));
+        Assert.True(File.Exists(Path.Combine(output, "!SSPG_10_DemoBuild_DISTR.ini")));
+        Assert.True(File.Exists(Path.Combine(output, "!SSPG_10_DemoBuild.manifest.json")));
 
         var check = Run("check", "--distr", output);
         Assert.Equal(CliProgram.Ok, check.Code);
@@ -51,17 +51,30 @@ public sealed class DemoEndToEndTests
         var again = Run("generate", "--demo", demo, "--build", buildFile, "--out", output);
         Assert.Contains("already up to date", again.Out);
 
-        // Simulate our file: bandit archers get Scrap Plate 40 %, Patched Leathers 35 %, keep 25 %.
+        // Simulate our file together with the demo's other mods' DISTR files (Demo Bandit Armors sorts before "SSPG_",
+        // but after "!SSPG_"): our lines are checked first, so bandit archers get Scrap Plate 40 %, Patched Leathers 35 %,
+        // and the remaining 25 % fall through to the other mods' lines.
         var environment = BuildEnvironmentLoader.FromDemo(demo, output);
         var build = BuildStore.ReadExport(buildFile);
+        Assert.True(build.WinsOverOtherMods);
+        Assert.NotEmpty(environment.OtherDistrFiles);
         var archers = TargetResolver.Resolve(AssignmentCompiler.EffectiveTarget(build.Assignments[1]), environment.Npcs).Keys;
+        var ours = SpidFiles.Read(output).Single();
+        Assert.Equal(Path.GetFileName(ours.Path), SpidSimulator.OrderPaths(environment.OtherDistrFiles.Select(f => f.Path).Append(Path.GetFileName(ours.Path)), SpidOptions.Default)[0]);
         var simulation = new SpidSimulator(SpidOptions.Default, environment.World.Resolver, environment.CanWear())
-            .Simulate(SpidFiles.Read(output), environment.World.Actors.Where(a => archers.Contains(a.Record.Key) && a.Outfit is not null));
+            .Simulate(environment.OtherDistrFiles.Append(new SpidSourceFile(Path.GetFileName(ours.Path), ours.Content)),
+                environment.World.Actors.Where(a => archers.Contains(a.Record.Key) && a.Outfit is not null));
         Assert.NotEmpty(simulation.Actors);
         var plate = build.Assignments[1].Sometimes!.Entries[0].Outfit.ToSpid();
         var leather = build.Assignments[1].Sometimes!.Entries[1].Outfit.ToSpid();
+        double OursFor(SpidActorResult a, SpidFormRef outfit) => a.OutfitLines
+            .Where(c => Path.GetFileName(c.Line.SourceFile) == build.Files.Ini && c.Line.Target.IdentityKey == outfit.IdentityKey).Sum(c => c.WinProbability);
+        Assert.InRange(simulation.Actors.Average(a => OursFor(a, plate)), 0.3999, 0.4001);
+        Assert.InRange(simulation.Actors.Average(a => OursFor(a, leather)), 0.3499, 0.3501);
+        var fallThrough = simulation.Actors.Average(a => 1 - a.OutfitLines.Where(c => Path.GetFileName(c.Line.SourceFile) == build.Files.Ini).Sum(c => c.WinProbability));
+        Assert.InRange(fallThrough, 0.2499, 0.2501);
+        // The other mod's 25 % Patched Leathers line for BanditFaction only sees the people our rule leaves alone.
         Assert.InRange(simulation.Actors.Average(a => a.ProbabilityOf(plate)), 0.3999, 0.4001);
-        Assert.InRange(simulation.Actors.Average(a => a.ProbabilityOf(leather)), 0.3499, 0.3501);
-        Assert.InRange(simulation.Actors.Average(a => a.KeepOriginalProbability), 0.2499, 0.2501);
+        Assert.InRange(simulation.Actors.Average(a => a.KeepOriginalProbability), 0.18, 0.2501);
     }
 }
