@@ -103,6 +103,8 @@
       <x:Double x:Key="ListRowHeight">36</x:Double>
       <!-- Overridden by FontScale.cs and the platform font at startup. -->
       <FontFamily x:Key="AppFontFamily">$Default</FontFamily>
+      <!-- File previews (diffs, compiled lines): monospace with per-OS fallbacks. -->
+      <FontFamily x:Key="MonoFontFamily">Menlo, Consolas, DejaVu Sans Mono, Liberation Mono, monospace</FontFamily>
       <!-- Type ramp at 100 %. FontScale.cs multiplies these; never hard-code FontSize in views. -->
       <x:Double x:Key="FontSizePageTitle">20</x:Double>
       <x:Double x:Key="FontSizeSectionHeader">17</x:Double>
@@ -122,6 +124,16 @@
     <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="UseLayoutRounding" Value="True" />
+  </Style>
+  <!-- Read-only file preview (diffs, compiled lines): monospace, scrolls both ways, never wraps. -->
+  <Style Selector="TextBox.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource MonoFontFamily}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
+    <Setter Property="IsReadOnly" Value="True" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="AcceptsReturn" Value="True" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
   </Style>
   <Style Selector="TextBlock.page-title">
     <Setter Property="FontSize" Value="{DynamicResource FontSizePageTitle}" />
