@@ -53,8 +53,15 @@ public sealed class WizardTests
 
     private static async Task Settle(RuleEditorViewModel editor)
     {
-        await editor.CheckNowAsync();
-        Pump();
+        // A debounced background check can supersede ours (it then returns early), so wait until
+        // no check is running and a result is in.
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            await editor.CheckNowAsync();
+            Pump();
+            if (!editor.IsChecking && (editor.PlainSummary.Length > 0 || editor.CheckError is not null)) return;
+            await Task.Delay(20);
+        }
     }
 
     private static RuleEditorViewModel NewRule(MainWindowViewModel vm, params string[] groups)
