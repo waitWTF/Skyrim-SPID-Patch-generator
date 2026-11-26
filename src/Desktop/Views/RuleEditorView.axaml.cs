@@ -11,7 +11,21 @@ public partial class RuleEditorView : UserControl
 {
     private RuleEditorViewModel? observed;
 
-    public RuleEditorView() => InitializeComponent();
+    public RuleEditorView()
+    {
+        InitializeComponent();
+        // Lists (groups, outfits) swallow Enter; in the wizard Enter always means "next" unless a text box or button owns it.
+        AddHandler(KeyDownEvent, OnEnter, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    private void OnEnter(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Enter || e.KeyModifiers != Avalonia.Input.KeyModifiers.None || observed is null) return;
+        if (e.Source is TextBox or Button or AutoCompleteBox or ComboBox) return;
+        if (e.Source is Avalonia.Visual visual && Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<TextBox>(visual) is not null) return;
+        e.Handled = true;
+        _ = observed.PrimaryAsync();
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
