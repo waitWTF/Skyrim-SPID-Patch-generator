@@ -216,6 +216,80 @@ public sealed class AssignmentCompilerTests
         Assert.All(compiled.Segments, s => Assert.True(s.Filter.Exact));
     }
 
+    private static Assignment HuntressAndRanger()
+    {
+        var assignment = PickOne("townsfolk.hunters", Stability.StablePerCharacter, ("DemoRangerHuntressOutfit", 50), ("DemoRangerOutfit", 30));
+        assignment.Who.Categories.Add(new CategoryPick("townsfolk.farmers"));
+        return assignment;
+    }
+
+    [Fact]
+    public void SplitBySexForAWomenOnlyPieceMakesAWomenGroupAndAMenGroup()
+    {
+        var assignment = HuntressAndRanger();
+        var report = AssignmentCompiler.CheckBuild(One(assignment), Env);
+        var item = report.Blocking.First(i => i.Safety?.Rule == SafetyRules.FemaleOnlyModel);
+        var split = item.Fixes.Single(f => f.Fix.Kind == AutoFixKind.SplitBySex);
+        Assert.Equal(TargetSex.Female, split.Fix.Sex);
+        Assert.True(AssignmentCompiler.ApplyFix(assignment, split.Fix, item.OutfitKey));
+
+        var after = AssignmentCompiler.CheckBuild(One(assignment), Env);
+        Assert.True(after.CanSave);
+        var compiled = after.Compiled.Assignments[0];
+        Assert.Equal(2, compiled.Segments.Count);
+        var women = compiled.Segments.Single(s => s.AllowedOutfits.Contains(item.OutfitKey));
+        var men = compiled.Segments.Single(s => !s.AllowedOutfits.Contains(item.OutfitKey));
+        Assert.Equal(SpidSex.Female, women.Filter.Traits.Sex);
+        Assert.Equal(SpidSex.Male, men.Filter.Traits.Sex);
+        Assert.All(compiled.Segments, s => Assert.True(s.Filter.Exact));
+        Assert.All(women.People, k => Assert.Equal(NpcSex.Female, Env.Npcs.Find(k.ToString())!.Sex));
+        Assert.Equal(2, women.Lines.Count);
+        Assert.Equal(80m, men.Shares.Single().Share);
+        Assert.All(women.Lines, l => Assert.Contains("|F/", l.Text));
+        Assert.All(men.Lines, l => Assert.Contains("|M/", l.Text));
+    }
+
+    [Fact]
+    public void SplitBySexForAMenOnlyPieceGivesItToMenOnly()
+    {
+        var assignment = HuntressAndRanger();
+        var ranger = Outfit("DemoRangerOutfit").Key;
+        var huntress = Outfit("DemoRangerHuntressOutfit").Key;
+        Assert.True(AssignmentCompiler.ApplyFix(assignment, new AutoFix(AutoFixKind.SplitBySex) { Sex = TargetSex.Female }, huntress));
+        Assert.True(AssignmentCompiler.ApplyFix(assignment, new AutoFix(AutoFixKind.SplitBySex) { Sex = TargetSex.Male }, ranger));
+        var compiled = AssignmentCompiler.Compile(One(assignment), Env).Assignments[0];
+        Assert.Equal(2, compiled.Segments.Count);
+        var women = compiled.Segments.Single(s => s.Filter.Traits.Sex == SpidSex.Female);
+        var men = compiled.Segments.Single(s => s.Filter.Traits.Sex == SpidSex.Male);
+        Assert.Equal([huntress], women.AllowedOutfits);
+        Assert.Equal([ranger], men.AllowedOutfits);
+        Assert.Equal(80m, women.Shares.Single().Share);
+        Assert.Equal(80m, men.Shares.Single().Share);
+        Assert.All(compiled.Segments, s => Assert.True(s.Filter.Exact));
+        Assert.Equal(2, compiled.Lines.Count);
+    }
+
+    [Fact]
+    public void AMenOnlyPieceOffersAMenOnlySplit()
+    {
+        var targets = new[]
+        {
+            new SafetyTarget("w", "Nord (Female)", Mutagen.Bethesda.Plugins.FormKey.Null, TargetSex.Female, 3),
+            new SafetyTarget("m", "Nord (Male)", Mutagen.Bethesda.Plugins.FormKey.Null, TargetSex.Male, 5),
+        };
+        var maleOnly = new SafetyFinding("male:1", SafetyRules.MaleOnlyModel, SafetySeverity.FYI, "women wear the men's version", "tech", 3, [targets[0]], [], []);
+        var offered = Assert.Single(AssignmentCompiler.SexSplits(maleOnly, [], targets));
+        Assert.Equal(AutoFixKind.SplitBySex, offered.Fix.Kind);
+        Assert.Equal(TargetSex.Male, offered.Fix.Sex);
+        Assert.Equal(3, offered.PeopleFixed);
+        Assert.Contains("men only", offered.PlainLabel);
+
+        // A women-only piece's split names its sex explicitly.
+        var femaleOnly = maleOnly with { Rule = SafetyRules.FemaleOnlyModel };
+        var planned = new ProposedChange(new AutoFix(AutoFixKind.SplitBySex), "Make separate rules for men and women", ["female:1"], 5, 0);
+        Assert.Equal(TargetSex.Female, Assert.Single(AssignmentCompiler.SexSplits(femaleOnly, [planned], targets)).Fix.Sex);
+    }
+
     [Fact]
     public void SummariesUsePlainLanguage()
     {

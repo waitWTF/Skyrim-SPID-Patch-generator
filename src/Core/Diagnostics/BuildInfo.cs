@@ -2,7 +2,11 @@ namespace WearableDistributor;
 
 internal static class BuildInfo
 {
-    public const string Label = "v0.4.12 · LOCAL LANGUAGE PREVIEW";
+    /// <summary>"v0.5.0-nightly" style label, taken from the assembly's informational version (build metadata stripped).</summary>
+    public static string Label { get; } = "v" + ((typeof(BuildInfo).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion
+        ?? typeof(BuildInfo).Assembly.GetName().Version?.ToString() ?? "0.0.0").Split('+')[0]);
     /// <summary>Settings and support log folder. See <see cref="PlatformPaths"/> for per-OS locations and overrides.</summary>
     public static string SettingsRoot => PlatformPaths.SettingsRoot;
     public static void CheckOutput(string root)

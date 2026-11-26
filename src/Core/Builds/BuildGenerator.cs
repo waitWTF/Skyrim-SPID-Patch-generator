@@ -53,6 +53,8 @@ public sealed record GenerationPlan(
     public bool HasChanges => Files.Any(f => f.Change != FileChangeKind.Unchanged);
     public IReadOnlyList<PlannedFile> HandEdited => Files.Where(f => f.HandEdited).ToList();
     public bool NeedsWindowsCompile { get; init; }
+    /// <summary>The names the build had on disk when this save renames its files (the old files appear as Removed in <see cref="Files"/>).</summary>
+    public BuildFileNames? RenamedFrom { get; init; }
 }
 
 public sealed record ApplyResult(bool NoChanges, IReadOnlyList<string> Written, IReadOnlyList<string> Removed, IReadOnlyList<string> KeptTheirs, string? BackupFolder, string Message);
@@ -78,6 +80,9 @@ public static class BuildGenerator
         var root = PatchOutputTransaction.NormalizeRoot(build.OutputFolder);
         var names = build.Files;
         var previous = BuildManifest.TryRead(Path.Combine(root, names.Manifest));
+        // File names freeze on the first save; a changed "win over other mods" option (or SPID version) renames them.
+        var renamedFrom = previous is null && BuildFileNames.Previous(build) is { } before && File.Exists(Path.Combine(root, before.Manifest)) ? before : null;
+        if (renamedFrom is not null) previous = BuildManifest.TryRead(Path.Combine(root, renamedFrom.Manifest));
         var ids = new SortedDictionary<string, uint>(previous?.RecordIds ?? new SortedDictionary<string, uint>(), StringComparer.Ordinal);
         var next = Math.Max(0x800u, ids.Values.DefaultIfEmpty(0x7FFu).Max() + 1);
         var used = new SortedDictionary<string, uint>(StringComparer.Ordinal);
@@ -99,6 +104,20 @@ public static class BuildGenerator
         var iniPath = Path.Combine(root, names.Ini);
         var existingIni = File.Exists(iniPath) ? File.ReadAllBytes(iniPath) : null;
         var foreign = existingIni is null ? [] : ForeignPrefix(Encoding.UTF8.GetString(existingIni));
+        var oldIniPath = renamedFrom is null ? null : Path.Combine(root, renamedFrom.Ini);
+        var oldIni = oldIniPath is not null && File.Exists(oldIniPath) ? File.ReadAllBytes(oldIniPath) : null;
+        if (renamedFrom is not null)
+        {
+            notes.Add(Loc.F($"The files are renamed to {names.Ini} so they sort where your \"win over other mods\" choice needs them; the old {renamedFrom.Ini} is removed (a backup is made first)."));
+            if (existingIni is null && oldIni is not null)
+            {
+                // Every line of the old file that this app did not write moves along, above the managed block.
+                foreign = ForeignLines(Encoding.UTF8.GetString(oldIni), previous?.IniLineHashes ?? []);
+                if (foreign.Any(l => l.Trim().Length > 0)) notes.Add(Loc.F($"Your own lines in {renamedFrom.Ini} are kept: they move into {names.Ini}."));
+            }
+            if (compiled.NeedsPlugin)
+                notes.Add(Loc.F($"The plugin is renamed too ({renamedFrom.Plugin} → {names.Plugin}). Turn on the new plugin in your mod manager; saves that already locked in an outfit from the old plugin may lose it."));
+        }
         planned[names.Ini] = Encoding.UTF8.GetBytes(Join(foreign, layout.Text));
 
         // ---- plugin (only when records are needed)
@@ -153,9 +172,14 @@ public static class BuildGenerator
             var full = Path.Combine(root, old.Path.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(full)) continue;
             var existing = File.ReadAllBytes(full);
-            files.Add(new PlannedFile(old.Path, null, existing, FileChangeKind.Removed, BuildManifest.Sha256(existing) != old.Sha256, null,
+            // A renamed INI's own lines were carried into the new file, so removing it loses nothing.
+            var carried = renamedFrom is not null && old.Path.Equals(renamedFrom.Ini, StringComparison.OrdinalIgnoreCase) && existingIni is null;
+            files.Add(new PlannedFile(old.Path, null, existing, FileChangeKind.Removed, !carried && BuildManifest.Sha256(existing) != old.Sha256,
+                old.Path.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) ? UnifiedDiff(old.Path, existing, []) : null,
                 old.Path.EndsWith(".esp", StringComparison.OrdinalIgnoreCase) ? RecordSummary(existing, null, old.Path) : []));
         }
+        if (renamedFrom is not null && File.Exists(Path.Combine(root, renamedFrom.Manifest)))
+            files.Add(new PlannedFile(renamedFrom.Manifest, null, File.ReadAllBytes(Path.Combine(root, renamedFrom.Manifest)), FileChangeKind.Removed, false, null, []));
         var manifestPath = Path.Combine(root, names.Manifest);
         var manifestExisting = File.Exists(manifestPath) ? File.ReadAllBytes(manifestPath) : null;
         var manifestSame = previous is not null && previous.ComparableText() == manifest.ComparableText();
@@ -175,8 +199,10 @@ public static class BuildGenerator
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.WriteAllBytes(target, file.Content!);
         }
-        var people = PeopleChanges(build, environment, existingIni, planned[names.Ini]);
-        return new GenerationPlan(build, compiled, check, root, files, manifest, people, staging, notes) { NeedsWindowsCompile = needsWindowsCompile };
+        var people = renamedFrom is not null && existingIni is null
+            ? PeopleChanges(build, environment, oldIni, planned[names.Ini], renamedFrom.Ini)
+            : PeopleChanges(build, environment, existingIni, planned[names.Ini]);
+        return new GenerationPlan(build, compiled, check, root, files, manifest, people, staging, notes) { NeedsWindowsCompile = needsWindowsCompile, RenamedFrom = renamedFrom };
     }
 
     /// <summary>
@@ -312,7 +338,26 @@ public static class BuildGenerator
         return !BuildManifest.Sha256(existing).Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static BuildManifest? PreviousManifest(GenerationPlan plan) => BuildManifest.TryRead(Path.Combine(plan.OutputFolder, plan.Build.Files.Manifest));
+    private static BuildManifest? PreviousManifest(GenerationPlan plan) => BuildManifest.TryRead(Path.Combine(plan.OutputFolder, plan.Build.Files.Manifest))
+        ?? (plan.RenamedFrom is { } old ? BuildManifest.TryRead(Path.Combine(plan.OutputFolder, old.Manifest)) : null);
+
+    /// <summary>Lines of an INI this app did not write: everything above the marker, plus unknown lines below it.</summary>
+    public static List<string> ForeignLines(string text, IEnumerable<string> ourLineHashes)
+    {
+        var ours = ourLineHashes.ToHashSet(StringComparer.Ordinal);
+        var lines = SplitLines(text);
+        var marker = lines.FindIndex(l => l.Trim() == AssignmentCompiler.ManagedMarker);
+        var foreign = new List<string>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (i == marker) continue;
+            if (marker >= 0 && i < marker) { foreign.Add(lines[i]); continue; }
+            if (lines[i].Trim().Length == 0 || ours.Contains(BuildManifest.LineHash(lines[i]))) continue;
+            foreign.Add(lines[i]);
+        }
+        while (foreign.Count > 0 && foreign[^1].Trim().Length == 0) foreign.RemoveAt(foreign.Count - 1);
+        return foreign;
+    }
 
     /// <summary>Lines above the managed marker (kept verbatim on every save).</summary>
     public static List<string> ForeignPrefix(string text)
@@ -449,14 +494,16 @@ public static class BuildGenerator
     });
 
     /// <summary>Simulates the files before and after (with every other mod's file) and compares each NPC's most likely result.</summary>
-    public static PeopleDiff PeopleChanges(Build build, BuildEnvironment environment, byte[]? before, byte[] after)
+    /// <param name="beforeName">The file name <paramref name="before"/> has on disk (when a save renames the files); defaults to the current name.</param>
+    public static PeopleDiff PeopleChanges(Build build, BuildEnvironment environment, byte[]? before, byte[] after, string? beforeName = null)
     {
         var options = build.SpidTarget.ToOptions();
         var simulator = new SpidSimulator(options, environment.World.Resolver, environment.CanWear());
-        var others = environment.OtherDistrFiles.Where(f => !Path.GetFileName(f.Path).Equals(build.Files.Ini, StringComparison.OrdinalIgnoreCase)).ToList();
-        IReadOnlyList<SpidActorResult> Run(byte[]? ini) => simulator.Simulate(ini is null ? others : others.Append(new SpidSourceFile(build.Files.Ini, Encoding.UTF8.GetString(ini))),
+        var others = environment.OtherDistrFiles.Where(f => !BuildFileNames.IsOwnIni(build, f.Path)
+            && (beforeName is null || !Path.GetFileName(f.Path).Equals(beforeName, StringComparison.OrdinalIgnoreCase))).ToList();
+        IReadOnlyList<SpidActorResult> Run(byte[]? ini, string name) => simulator.Simulate(ini is null ? others : others.Append(new SpidSourceFile(name, Encoding.UTF8.GetString(ini))),
             environment.World.Actors).Actors;
-        var a = Run(before); var b = Run(after);
+        var a = Run(before, beforeName ?? build.Files.Ini); var b = Run(after, build.Files.Ini);
         var added = new List<string>(); var changed = new List<string>(); var back = new List<string>();
         for (var i = 0; i < a.Count; i++)
         {

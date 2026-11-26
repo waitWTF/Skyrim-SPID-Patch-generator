@@ -1,49 +1,45 @@
-# Skyrim SPID Patch Generator
+# Skyrim SPID Patch Generator – project overview
 
-## Current update: 0.4.8
+## Current version: 0.5.0-nightly
 
-Independent NPC/trader destination checkboxes, merchants-only generation/health/merging, memory-only live Activity history, checked/highlighted visible-row action scopes, remembered unhide overrides, faction/guild presets with selective existing-protection warnings and a Unique-flag NPC group with individual selection are included. Settings/manifests use schema 4 when merchants-only data is present; older files retain NPC mode. See docs/MERCHANTS_ACTIVITY_AND_AUDIENCES.md. Build/package verification only; no new runtime/game checks or automated tests.
+"Novice-first, cross-platform": a new Avalonia desktop app for Windows, macOS and Linux on top of a portable Core library, rules ("who always / sometimes wears what") compiled to SPID lines, builds as MO2-ready mod folders, safety checks against naked or invisible NPCs, and an optional in-game reset tool. Settings and manifests use **schema 8**; schema 1–7 files are migrated with a backup. Nightly test build: automated tests and the demo only, **not tested in game**.
 
-## Previous update: 0.4.7
-
-The Windows download has one enclosing folder with a root EXE, Runtime libraries and Documentation. The SDK-generated root apphost loads Runtime/SkyrimSPIDPatchGenerator.dll directly and retains CETCompat=false. Source bundles have their own enclosing folder; app/ uses the same layout. Settings/output paths stay unchanged. See docs/APP_LAYOUT.md. Build/package verification only; the changed layout has not been launch-tested.
-
-## Previous update: 0.4.6
-
-Typed privacy-safe diagnostic logging, a visible Error reports window, per-outfit repair/repatching, Repatch all with direct saved-setup review, remembered output reuse and indexed INI validation are included. See docs/ERROR_REPORTS_AND_REPATCHING.md. Build-only verification; no new runtime checks.
-
-## Previous update: 0.4.5
-
-Outfit filtering, installed-population audience presets, patch-selection context tools, separate already-patched hiding, model-path sex safeguards and an icon startup window are implemented. See docs/SMART_SCAN_AND_PRESETS.md for research, policy, source map and limits. Build-only verification; no new runtime checks were run. The app remains a preview.
-
-Windows WPF application for Skyrim SE/AE. Version 0.4.8-preview.
+- Users: [README.md](README.md)
+- Contributors (human and AI): [AGENTS.md](AGENTS.md)
+- Plan and decisions: [docs/PLAN.md](docs/PLAN.md), research in [docs/research/](docs/research/README.md), gaps in [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md)
+- Testing: [TESTING.md](TESTING.md)
+- Changes: [CHANGELOG.md](CHANGELOG.md) (0.4.x history in [RELEASE_NOTES.md](RELEASE_NOTES.md))
 
 ## Purpose
-Scan installed wearable plugins, choose NPC audiences in a guided installer-style workflow, and manually generate an outfit plugin with SPID or SkyPatcher rules. Optional merchant stock uses SkyPatcher container rules.
+
+Let someone who has never modded say "farmers and hunters get these outfits, and bandit archers sometimes get this one" and get a working SPID mod, without seeing FormIDs, keywords or `_DISTR.ini`, and without naked or invisible NPCs.
 
 ## Source map
-- src/: authoritative application. Domain logic: src/Core (net10.0); WPF app: build src/Wpf/WearableDistributor.csproj; CLI: src/Cli (see docs/ARCHITECTURE-CORE.md). The internal namespace and generated WearableDistributor identifiers are retained for compatibility.
-- tests/: synthetic integration checks.
-- tools/: release packaging and isolated UI documentation renderer.
-- docs/: architecture, verification guidance, review notes and demo screenshots.
-- app/: framework-dependent Windows x64 build; root EXE plus Runtime/ and Documentation/. Keep the whole folder together.
+
+- `src/Core/` – all domain logic (net10.0): discovery, scanning, NPC database and taxonomy, SPID engine, safety, rules and builds, migration, reset-tool records, legacy 0.4.x output. See [docs/ARCHITECTURE-CORE.md](docs/ARCHITECTURE-CORE.md).
+- `src/Desktop/` – the cross-platform Avalonia app. See [src/Desktop/README.md](src/Desktop/README.md).
+- `src/Cli/` – `sspg`, the headless command line.
+- `src/Wpf/` – the 0.4.x Windows app, frozen until the desktop app reaches parity.
+- `papyrus/` – reset-tool Papyrus sources and hash manifest. See [papyrus/README.md](papyrus/README.md).
+- `tests/` – xUnit `Core.Tests` and `Desktop.Tests` (any OS), and the historical WPF `IntegrationChecks`.
+- `tools/` – `publish.sh` (test builds for all three OSes), `Publish-Release.ps1` (WPF release, on hold), `UiPreview`.
+- `docs/` – plan, research, method, architecture, screenshots, older review and verification notes.
+- `app/` – a stale committed 0.4.11 Windows build. Left untouched until the owner decides (PLAN D5).
 
 ## Design priorities
-Readable installed NPC groups; optional roles and races; saved choices; incremental patch merging; stable generated IDs; review before writing; recoverable output transactions; installable mod ZIP exports; Vortex/MO2 compatibility.
 
-## MO2 startup fix
-Version 0.4.2 uses the documented app-specific CETCompat=false setting. Startup through MO2 2.5.2 was verified with USVFS attached. See docs/REVIEW-0.4.2.md for the security tradeoff and scope.
+Plain words first; safe by default (only "Must fix" blocks saving, everything else is explained and fixable); read-only scanning; a backup before every write; byte-identical repatching; filters instead of NPC lists; one output folder per build; existing 0.4.x outputs keep their file names.
 
-## Current limitations
-This is a development preview. Static NPC discovery and audience counts cannot prove runtime encounters or compatibility with every mod. The 0.4.1 merchandise feature has been built and UI-rendered but has not been verified in Skyrim. See README.md, RELEASE_NOTES.md and docs/TESTING.md before contributing.
+## Open decisions for the owner
+
+- **Licence.** `LICENSE` is MIT, but Mutagen and GameFinder are GPL-3.0. Binary releases stay on hold (`docs/DEPENDENCY_REVIEW.json`) until this is decided; relicensing as GPL-3.0 is the recommendation (PLAN D3). Test builds are local-only.
+- **`app/`** – remove the stale 0.4.11 binary or keep it (PLAN D5).
+- When to drop the WPF app.
 
 ## Contributing
-Issues, improvements and forks are welcome at https://github.com/waitWTF/Skyrim-SPID-Patch-generator . The project was developed with substantial AI assistance and is MIT licensed. Do not commit personal logs, settings, raw mod scans, private conversation exports, credentials or third-party game assets.
 
+Issues, improvements and forks are welcome at https://github.com/waitWTF/Skyrim-SPID-Patch-generator. Read [AGENTS.md](AGENTS.md) first. The project is developed with substantial AI assistance. Do not commit personal logs, settings, raw mod scans, private conversation exports, credentials or any game or third-party mod assets.
 
-## Uniformed NPC protection
-Version 0.4.3 filters identified uniformed protectors from all NPC audiences, including inherited alternatives and restored choices. Requires rescan/regeneration for existing output. See docs/REVIEW-0.4.3.md. No automatic male/female mesh-compatibility inspection or new in-game validation is claimed.
+## History (0.4.x)
 
-
-## Smart folder discovery
-0.4.4 adds bounded MO2/game/profile discovery and explicit base Data override. Configured profiles require review when launch overrides differ. See docs/REVIEW-0.4.4.md. Build-only verification; no new runtime validation claimed.
+0.4.2 MO2 startup fix (CETCompat), 0.4.3 uniformed NPC protection, 0.4.4 smart folder discovery, 0.4.5 smart scan and presets, 0.4.6 error reports and repatching, 0.4.7 release layout, 0.4.8 merchants-only and activity history, 0.4.9 worn-mesh checks, 0.4.10 matching variants, 0.4.11 random outfit pools, 0.4.12 interface languages. Details: [RELEASE_NOTES.md](RELEASE_NOTES.md) and the `docs/REVIEW-*` / `docs/RELEASE_VERIFICATION_*` files.

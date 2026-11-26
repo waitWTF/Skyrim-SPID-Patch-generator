@@ -22,13 +22,15 @@ public static class BuildEnvironmentLoader
         var fingerprint = LoadOrderFingerprint.Compute(view);
         database.LoadOrderFingerprint = fingerprint;
         var excluded = excludeOutputFolder is { Length: > 0 } ? Path.GetFullPath(excludeOutputFolder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar : null;
-        var distr = DistrIndex.Build(view)
-            .Where(entry => excluded is null || !Path.GetFullPath(entry.AbsolutePath).StartsWith(excluded, StringComparison.OrdinalIgnoreCase))
-            .Select(entry => new SpidSourceFile(entry.FileName, File.ReadAllText(entry.AbsolutePath))).ToList();
+        var entries = DistrIndex.Build(view)
+            .Where(entry => excluded is null || !Path.GetFullPath(entry.AbsolutePath).StartsWith(excluded, StringComparison.OrdinalIgnoreCase)).ToList();
+        var distr = entries.Select(entry => new SpidSourceFile(entry.FileName, File.ReadAllText(entry.AbsolutePath))).ToList();
+        var providers = entries.GroupBy(e => e.FileName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => WearableDistributor.Session.PlainNames.ModOrGame(g.First().Provider, g.Key), StringComparer.OrdinalIgnoreCase);
         var mods = BuildEnvironment.LoadPlugins(scan.LoadOrder, name => plugins.TryGetValue(name, out var file) ? file.AbsolutePath : null);
         return new BuildEnvironment(database)
         {
-            LoadOrder = mods, OtherDistrFiles = distr, LoadOrderFingerprint = fingerprint, PapyrusRoot = FindPapyrusRoot(),
+            LoadOrder = mods, OtherDistrFiles = distr, DistrProviders = providers, LoadOrderFingerprint = fingerprint, PapyrusRoot = FindPapyrusRoot(),
         };
     }
 

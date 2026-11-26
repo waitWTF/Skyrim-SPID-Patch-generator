@@ -5,7 +5,12 @@ namespace WearableDistributor;
 
 public static class PreferencesService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+    /// <summary>Enums are written as names; numbers (older files) are still accepted on read.</summary>
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true, PropertyNameCaseInsensitive = true,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues: true) },
+    };
 
     public static AppPreferences Load(string path)
     {

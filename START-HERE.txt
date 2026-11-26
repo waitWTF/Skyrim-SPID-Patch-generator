@@ -1,15 +1,37 @@
-Skyrim SPID Patch Generator v0.4.12 - LANGUAGE SOURCE PREVIEW
+Skyrim SPID Patch Generator 0.5.0-nightly - TEST BUILD (not tested in game yet)
 
-Extract the complete folder. Start SkyrimSPIDPatchGenerator.exe, keeping Runtime and Documentation beside it.
-Requires .NET 10 Desktop Runtime x64. In MO2, add the top-level EXE as a tool and launch through MO2.
-Search an outfit, right-click Configure this outfit, then Save & close or Review & generate.
-For invisible body parts, build/deploy the outfit meshes and rescan; see Documentation/README.md.
-Existing WearableDistributor output filenames/settings are retained. Experimental outputs are separate.
-Source: https://github.com/waitWTF/Skyrim-SPID-Patch-generator
+What it does: you say who should wear what, and the app writes a small SPID mod
+that dresses those people in Skyrim SE/AE. Your game and other mods are never changed.
 
-Random outfit pools: Batch-check the outfits you want, open Configure checked, add NPC groups to one outfit, then use Random outfit pools in Distribution. Choose members, a shared overall chance and relative weights, Apply wardrobe, then Review & generate. Requires SPID 7.2+ for per-actor distribution. This does not schedule daily outfit changes.
+START THE APP
+  Windows: unzip the whole folder, start SkyrimSPIDPatchGenerator.Desktop.exe.
+           SmartScreen: "More info" -> "Run anyway". No .NET install needed.
+  macOS:   unzip, move the .app to Applications, open it. If macOS blocks it:
+           System Settings -> Privacy & Security -> "Open Anyway", or run
+           xattr -dr com.apple.quarantine /Applications/SkyrimSPIDPatchGenerator*.app
+  Linux:   tar xzf the archive, run ./SkyrimSPIDPatchGenerator.Desktop
 
-For matching colors and normal/torn alternatives, open an existing setup and choose Balanced. Review & generate updates the installed patch; replacing the app alone does not rewrite it.
+FIRST STEPS
+  1. Choose your game (MO2, Vortex, Steam... also inside CrossOver/Proton),
+     or "Try the demo - no game needed".
+  2. People: pick a group such as Farmers or Bandits -> Archers.
+  3. Choose what they always or sometimes wear.
+  4. Check & save. Fix anything marked "Must fix".
+  5. Turn on the new mod folder in MO2 or Vortex and play.
 
-Interface language: select a language in Settings and wait for the animated app icon. It applies and saves automatically; no Save button or restart is needed. English, German, French, Spanish and Simplified Chinese are included.
-This source preview has no new public binary ZIP while dependency/source-distribution review is pending. Build locally using README.md. See docs/RELEASE_VERIFICATION_0412.md for the translation/workflow checks and their limits.
+NEEDED IN THE GAME
+  SKSE64, Address Library for SKSE Plugins, SPID 7.2+ (7.3 recommended).
+  The optional reset tool also needs powerofthree's Papyrus Extender and
+  compiled scripts (made on Windows; nightly builds may not include them).
+
+COMMAND LINE
+  sspg (sspg.exe on Windows) is included: sspg help
+
+MORE
+  README.md   - full guide, FAQ, troubleshooting
+  TESTING.md  - what to test and how to report it
+  CHANGELOG.md
+  Source: https://github.com/waitWTF/Skyrim-SPID-Patch-generator
+
+This build is for local testing only and must not be redistributed while the
+licence question (MIT app, GPL-3.0 libraries) is open.

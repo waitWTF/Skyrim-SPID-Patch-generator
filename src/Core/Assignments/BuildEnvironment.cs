@@ -28,6 +28,17 @@ public sealed class BuildEnvironment
     public IReadOnlyList<ISkyrimModGetter> LoadOrder { get; init; } = [];
     /// <summary>Other mods' (and older) <c>_DISTR.ini</c> files as SPID sees them, by their Data-relative name.</summary>
     public IReadOnlyList<SpidSourceFile> OtherDistrFiles { get; init; } = [];
+    /// <summary>The mod that ships each of <see cref="OtherDistrFiles"/>, by file name (case-insensitive). Optional.</summary>
+    public IReadOnlyDictionary<string, string> DistrProviders { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>"Demo Bandit Armors" for <c>DemoBanditArmors_DISTR.ini</c>: the providing mod, else the file name without <c>_DISTR.ini</c>.</summary>
+    public string ModOfDistr(string path)
+    {
+        var name = Path.GetFileName(path.Replace('\\', '/'));
+        if (DistrProviders.TryGetValue(name, out var mod) && mod.Length > 0) return mod;
+        var cut = name.IndexOf("_DISTR", StringComparison.OrdinalIgnoreCase);
+        return cut > 0 ? name[..cut] : Path.GetFileNameWithoutExtension(name);
+    }
     public string LoadOrderFingerprint { get; init; } = "";
     public IMeshStatusSource? Meshes { get; init; }
     /// <summary>The app's <c>papyrus</c> folder (for the reset tool's compiled scripts).</summary>
