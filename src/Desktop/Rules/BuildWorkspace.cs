@@ -1,0 +1,310 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using WearableDistributor.Assignments;
+using WearableDistributor.Builds;
+using WearableDistributor.Desktop.Session;
+
+namespace WearableDistributor.Desktop.Rules;
+
+/// <summary>One step of the rule history ("Rule deleted"), restorable by undo and redo.</summary>
+public sealed record WorkspaceEdit(string Label, string BuildId, string Before, string After);
+
+/// <summary>
+/// The builds and their rules for the UI: wraps Core's <see cref="BuildStore"/> (settings schema 8, saved on every
+/// change), keeps a global undo/redo history of rule and build edits, and loads the <see cref="BuildEnvironment"/>
+/// that checking and saving need. Every page reads the active build from here; <see cref="Changed"/> fires after
+/// any edit so lists and the sidebar summary refresh.
+/// </summary>
+public sealed partial class BuildWorkspace : ObservableObject
+{
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() },
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private readonly SessionHost host;
+    private readonly Stack<WorkspaceEdit> undo = new();
+    private readonly Stack<WorkspaceEdit> redo = new();
+    private readonly Dictionary<string, BuildEnvironment> environments = new(StringComparer.OrdinalIgnoreCase);
+    private int sessionGeneration;
+
+    public BuildWorkspace(SessionHost host, string? settingsPath = null)
+    {
+        this.host = host;
+        SettingsPath = settingsPath ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(host.SettingsPath)) ?? PlatformPaths.SettingsRoot, "settings.json");
+        Store = OpenStore(SettingsPath);
+        host.Opened += (_, _) => { sessionGeneration++; environments.Clear(); FillDefaultFolders(); RaiseChanged(); };
+        host.CategoriesChanged += (_, _) => { environments.Clear(); RaiseChanged(); };
+    }
+
+    public string SettingsPath { get; }
+    public BuildStore Store { get; }
+    public SessionHost Host => host;
+    public IReadOnlyList<Build> Builds => Store.Builds;
+    /// <summary>The build being edited; one is created ("My Build") when there is none yet.</summary>
+    public Build Active => Store.Active ?? CreateDefault();
+    public bool IsReadOnly => Store.IsReadOnly;
+
+    public bool CanUndo => undo.Count > 0;
+    public bool CanRedo => redo.Count > 0;
+    public string? UndoLabel => undo.TryPeek(out var edit) ? edit.Label : null;
+    public string? RedoLabel => redo.TryPeek(out var edit) ? edit.Label : null;
+
+    /// <summary>Raised after every change to builds or rules (and after a new scan).</summary>
+    public event EventHandler? Changed;
+
+    private static BuildStore OpenStore(string path)
+    {
+        try { return BuildStore.Open(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            _ = e; // The read-only store keeps the original file untouched; the page shows SaveError.
+            return BuildStore.For(path, new AppPreferences(), readOnly: true);
+        }
+    }
+
+    // ------------------------------------------------------------------ builds
+
+    private Build CreateDefault()
+    {
+        var build = new Build { Name = Loc.T("My Build") };
+        build.Slug = Build.MakeSlug(build.Name);
+        build.OutputFolder = DefaultOutputFolder(build.Name);
+        Store.Preferences.Builds.Add(build);
+        Store.Preferences.ActiveBuildId = build.Id;
+        TrySave();
+        return build;
+    }
+
+    /// <summary>
+    /// A new mod folder for the build: inside MO2's <c>mods</c> folder when the setup is MO2 (and the demo), otherwise
+    /// in the app's own folder, so nothing is ever written into the game's Data folder unasked.
+    /// </summary>
+    public string DefaultOutputFolder(string buildName)
+    {
+        var folderName = Loc.F($"SPID Outfits - {buildName}");
+        foreach (var bad in Path.GetInvalidFileNameChars()) folderName = folderName.Replace(bad, '-');
+        var setup = host.Session.ResolvedSetup;
+        if (setup is { IsMo2: true, Mo2ModsPath.Length: > 0 }) return Path.Combine(setup.Mo2ModsPath, folderName);
+        return host.Session.IsOpen ? Path.Combine(PlatformPaths.LocalApplicationData, PlatformPaths.AppFolderName, "Builds", folderName) : "";
+    }
+
+    private void FillDefaultFolders()
+    {
+        var changed = false;
+        foreach (var build in Store.Builds.Where(b => b.OutputFolder.Length == 0 && !b.IsLegacy))
+        {
+            build.OutputFolder = DefaultOutputFolder(build.Name);
+            changed |= build.OutputFolder.Length > 0;
+        }
+        if (changed) TrySave();
+    }
+
+    public Build CreateBuild(string name) => Record(Loc.T("Build added"), null, () =>
+    {
+        var build = Store.Create(name, DefaultOutputFolder(name));
+        return build;
+    });
+
+    public void Switch(Build build)
+    {
+        if (build.Id == Store.Preferences.ActiveBuildId) return;
+        Store.Preferences.ActiveBuildId = build.Id;
+        TrySave();
+        RaiseChanged();
+    }
+
+    public Build Duplicate(Build build) => Record(Loc.T("Build copied"), null, () =>
+    {
+        var copy = Store.Clone(build.Id);
+        copy.OutputFolder = DefaultOutputFolder(copy.Name);
+        return copy;
+    });
+
+    public void Rename(Build build, string name) => Edit(build, Loc.T("Build renamed"), b => b.Name = name.Trim().Length == 0 ? b.Name : name.Trim(),
+        after: b => { if (b.LastPatch is null && !b.IsLegacy) b.Slug = UniqueSlug(Build.MakeSlug(b.Name), b); });
+
+    public void Delete(Build build)
+    {
+        var before = Serialize(build);
+        var index = Store.Preferences.Builds.IndexOf(build);
+        var wasActive = Store.Preferences.ActiveBuildId == build.Id;
+        Store.Preferences.Builds.Remove(build);
+        if (wasActive) Store.Preferences.ActiveBuildId = Store.Preferences.Builds.FirstOrDefault()?.Id ?? "";
+        Push(new WorkspaceEdit(Loc.T("Build deleted"), build.Id, before + "\n#index=" + index, ""));
+        TrySave();
+        RaiseChanged();
+    }
+
+    public void Import(string path) => Record(Loc.T("Build imported"), null, () =>
+    {
+        var build = Store.Import(path);
+        if (build.OutputFolder.Length == 0 || Store.Builds.Any(b => b != build && b.OutputFolder.Equals(build.OutputFolder, StringComparison.OrdinalIgnoreCase)))
+            build.OutputFolder = DefaultOutputFolder(build.Name);
+        return build;
+    });
+
+    public void Export(Build build, string path) => Store.Export(build.Id, path);
+
+    // ------------------------------------------------------------------ edits with undo
+
+    /// <summary>Changes <paramref name="build"/> in place and records the change for undo.</summary>
+    public void Edit(Build build, string label, Action<Build> change, Action<Build>? after = null)
+    {
+        var before = Serialize(build);
+        change(build);
+        after?.Invoke(build);
+        BuildStore.NormalizeBuild(build);
+        var now = Serialize(build);
+        if (now == before) return;
+        Push(new WorkspaceEdit(label, build.Id, before, now));
+        TrySave();
+        RaiseChanged();
+    }
+
+    /// <summary>Replaces a build with an edited copy (the wizard's draft) and records it for undo.</summary>
+    public void Commit(Build draft, string label)
+    {
+        var index = Store.Preferences.Builds.FindIndex(b => b.Id == draft.Id);
+        if (index < 0) throw new KeyNotFoundException(Loc.T("That build no longer exists."));
+        var before = Serialize(Store.Preferences.Builds[index]);
+        BuildStore.NormalizeBuild(draft);
+        Store.Preferences.Builds[index] = draft;
+        var now = Serialize(draft);
+        if (now != before) Push(new WorkspaceEdit(label, draft.Id, before, now));
+        TrySave();
+        RaiseChanged();
+    }
+
+    /// <summary>A deep copy to edit without touching the stored build until <see cref="Commit"/>.</summary>
+    public static Build Copy(Build build) => JsonSerializer.Deserialize<Build>(JsonSerializer.Serialize(build, Json), Json)!;
+
+    public static Assignment Copy(Assignment assignment) => JsonSerializer.Deserialize<Assignment>(JsonSerializer.Serialize(assignment, Json), Json)!;
+
+    public void Undo()
+    {
+        if (!undo.TryPop(out var edit)) return;
+        Restore(edit.BuildId, edit.Before);
+        redo.Push(edit);
+        AfterHistory();
+    }
+
+    public void Redo()
+    {
+        if (!redo.TryPop(out var edit)) return;
+        Restore(edit.BuildId, edit.After);
+        undo.Push(edit);
+        AfterHistory();
+    }
+
+    private void AfterHistory()
+    {
+        TrySave();
+        OnPropertyChanged(nameof(CanUndo)); OnPropertyChanged(nameof(CanRedo));
+        OnPropertyChanged(nameof(UndoLabel)); OnPropertyChanged(nameof(RedoLabel));
+        RaiseChanged();
+    }
+
+    private void Restore(string buildId, string state)
+    {
+        var builds = Store.Preferences.Builds;
+        var existing = builds.FindIndex(b => b.Id == buildId);
+        if (state.Length == 0)
+        {
+            if (existing >= 0) builds.RemoveAt(existing);
+            if (Store.Preferences.ActiveBuildId == buildId) Store.Preferences.ActiveBuildId = builds.FirstOrDefault()?.Id ?? "";
+            return;
+        }
+        var marker = state.LastIndexOf("\n#index=", StringComparison.Ordinal);
+        var at = marker >= 0 && int.TryParse(state[(marker + 8)..], out var i) ? i : builds.Count;
+        var build = JsonSerializer.Deserialize<Build>(marker >= 0 ? state[..marker] : state, Json)!;
+        if (existing >= 0) builds[existing] = build;
+        else builds.Insert(Math.Clamp(at, 0, builds.Count), build);
+        if (builds.Count == 1) Store.Preferences.ActiveBuildId = build.Id;
+    }
+
+    private Build Record(string label, Build? before, Func<Build> action)
+    {
+        var build = action();
+        Push(new WorkspaceEdit(label, build.Id, before is null ? "" : Serialize(before), Serialize(build)));
+        TrySave();
+        RaiseChanged();
+        return build;
+    }
+
+    private void Push(WorkspaceEdit edit)
+    {
+        undo.Push(edit);
+        redo.Clear();
+        OnPropertyChanged(nameof(CanUndo)); OnPropertyChanged(nameof(CanRedo));
+        OnPropertyChanged(nameof(UndoLabel)); OnPropertyChanged(nameof(RedoLabel));
+    }
+
+    private static string Serialize(Build build) => JsonSerializer.Serialize(build, Json);
+
+    private string UniqueSlug(string slug, Build self)
+    {
+        var candidate = slug; var n = 2;
+        while (Store.Builds.Any(b => !ReferenceEquals(b, self) && b.Slug.Equals(candidate, StringComparison.OrdinalIgnoreCase)))
+            candidate = slug[..Math.Min(slug.Length, 29)] + n++;
+        return candidate;
+    }
+
+    /// <summary>Saves settings; a read-only (newer app) settings file is left alone and reported.</summary>
+    public bool TrySave()
+    {
+        if (Store.IsReadOnly) { SaveError = Loc.T("These settings were made by a newer version of the app, so changes are not saved here."); return false; }
+        try { Store.Save(); SaveError = null; return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { SaveError = Loc.F($"Your changes could not be saved: {e.Message}"); return false; }
+    }
+
+    [ObservableProperty] public partial string? SaveError { get; private set; }
+
+    public void RaiseChanged()
+    {
+        OnPropertyChanged(nameof(Active)); OnPropertyChanged(nameof(Builds));
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // ------------------------------------------------------------------ game data
+
+    /// <summary>
+    /// What checking and saving need (people, plugins, other mods' distribution files), for one output folder.
+    /// Loaded in the background and kept until the next scan.
+    /// </summary>
+    public async Task<BuildEnvironment?> EnvironmentAsync(Build build)
+    {
+        if (!host.Session.IsOpen || host.Session.View is not { } view) return null;
+        var key = sessionGeneration + "|" + build.OutputFolder;
+        if (environments.TryGetValue(key, out var cached)) return cached;
+        // TODO(core): use GameSession.BuildEnvironment() once it lands, so the session's corrected groups and its
+        // already-open plugins are reused instead of reading the setup a second time here.
+        var folder = build.OutputFolder;
+        var environment = await Task.Run(() => BuildEnvironmentLoader.FromView(view, folder.Length > 0 ? folder : null));
+        return environments[key] = environment;
+    }
+
+    /// <summary>People a target reaches, from the open session's people (with the user's group corrections).</summary>
+    public ResolvedTarget? Resolve(TargetSpec spec) =>
+        host.Session.Database is { } database ? TargetResolver.Resolve(AssignmentCompiler.EffectiveTarget(new Assignment { Who = spec }), database) : null;
+
+    public ResolvedTarget? Resolve(Assignment rule) =>
+        host.Session.Database is { } database ? TargetResolver.Resolve(AssignmentCompiler.EffectiveTarget(rule), database) : null;
+
+    /// <summary>"Your mods changed since this build was saved".</summary>
+    public bool NeedsRepatch(Build build) =>
+        host.Session.Database is { } database && BuildGenerator.NeedsRepatch(build, database.LoadOrderFingerprint);
+
+    /// <summary>Rules and distinct people of the active build, for the sidebar.</summary>
+    public (int Rules, int People) Summary()
+    {
+        var build = Active;
+        var rules = build.ActiveAssignments.ToList();
+        var people = new HashSet<NpcKey>();
+        foreach (var rule in rules)
+            if (Resolve(rule) is { } target) people.UnionWith(target.Keys);
+        return (rules.Count, people.Count);
+    }
+}
