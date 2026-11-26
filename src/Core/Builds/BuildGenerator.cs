@@ -383,7 +383,8 @@ public static class BuildGenerator
             var hunk = ops.Skip(start).Take(end - start).ToList();
             var aStart = ops.Take(start).Count(o => o.Kind != '+') + 1;
             var bStart = ops.Take(start).Count(o => o.Kind != '-') + 1;
-            builder.Append($"@@ -{aStart},{hunk.Count(o => o.Kind != '+')} +{bStart},{hunk.Count(o => o.Kind != '-')} @@\n");
+            var aCount = hunk.Count(o => o.Kind != '+'); var bCount = hunk.Count(o => o.Kind != '-');
+            builder.Append($"@@ -{(aCount == 0 ? aStart - 1 : aStart)},{aCount} +{(bCount == 0 ? bStart - 1 : bStart)},{bCount} @@\n");
             foreach (var op in hunk) builder.Append(op.Kind).Append(op.Line).Append('\n');
             i = end;
         }

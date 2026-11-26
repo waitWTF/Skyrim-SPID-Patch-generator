@@ -27,7 +27,8 @@ public static class Program
                 "check" => Check(options, output, error),
                 "simulate" => Simulate(options, output, error),
                 "demo" => Demo(options, output, error),
-                "generate" => Stub(command, error),
+                "generate" => Generate(options, output, error),
+                "demo-build" => DemoBuild(options, output, error),
                 _ => Unknown(command, error)
             };
         }
@@ -49,7 +50,9 @@ public static class Program
           sspg check --distr <folder> [--spid 7.3|7.2|6.x] [--order AtoZ|ZtoA]
           sspg simulate --distr <folder> --actors <actors.json> [--spid ...] [--order ...] [--json <result.json>]
           sspg demo --out <folder>     (creates a synthetic test game, then scans and classifies it)
-          sspg generate     (not yet implemented)
+          sspg generate (--setup <number|best> | --data <Data folder> [--plugins <plugins.txt>] | --demo <demo folder>)
+                        --build <file.sspgbuild.json> --out <output folder> [--dry-run] [--hand-edits merge|keep|overwrite]
+          sspg demo-build --demo <demo folder> --out <file.sspgbuild.json>
 
         """;
 
@@ -253,6 +256,85 @@ public static class Program
         return Ok;
     }
 
+    private static Assignments.BuildEnvironment? Environment(CommandLine options, string command, TextWriter error, string? output)
+    {
+        if (options.Get("demo") is { Length: > 0 } demo) return Builds.BuildEnvironmentLoader.FromDemo(Path.GetFullPath(demo), output);
+        if (options.Get("setup") is { Length: > 0 } setupArgument)
+        {
+            var candidates = GameSetupDiscovery.Discover(PlatformProbe.Current, FileSystem.Current).Where(c => c.IsUsable).ToList();
+            var index = setupArgument.Equals("best", StringComparison.OrdinalIgnoreCase) ? 1 : int.TryParse(setupArgument, out var n) ? n : 0;
+            if (index < 1 || index > candidates.Count) { error.WriteLine($"sspg {command}: no usable setup number {setupArgument}. Run 'sspg discover'."); return null; }
+            error.WriteLine("… using " + candidates[index - 1].Label);
+            return Builds.BuildEnvironmentLoader.FromView(VirtualDataBuilder.Build(candidates[index - 1], new CachedFileSystem()), output);
+        }
+        if (options.Get("data") is { Length: > 0 } data)
+        {
+            var folder = Path.GetFullPath(data);
+            if (!Directory.Exists(folder)) { error.WriteLine($"sspg {command}: Data folder not found: " + folder); return null; }
+            return Builds.BuildEnvironmentLoader.FromDataFolder(folder, options.Get("plugins") is { Length: > 0 } p ? Path.GetFullPath(p) : "", output);
+        }
+        error.WriteLine($"sspg {command}: --setup <number|best>, --data <Data folder> or --demo <demo folder> is required.");
+        return null;
+    }
+
+    private static int Generate(CommandLine options, TextWriter output, TextWriter error)
+    {
+        if (options.Get("build") is not { Length: > 0 } buildFile) { error.WriteLine("sspg generate: --build <file.sspgbuild.json> is required."); return Usage; }
+        if (options.Get("out") is not { Length: > 0 } outArgument) { error.WriteLine("sspg generate: --out <output folder> is required."); return Usage; }
+        var choice = (options.Get("hand-edits") ?? "merge").ToLowerInvariant() switch
+        {
+            "merge" => (Builds.HandEditChoice?)Builds.HandEditChoice.Merge, "keep" => Builds.HandEditChoice.KeepTheirs, "overwrite" => Builds.HandEditChoice.Overwrite, _ => null
+        };
+        if (choice is null) { error.WriteLine("sspg generate: --hand-edits must be merge, keep or overwrite."); return Usage; }
+        var outFolder = Path.GetFullPath(outArgument);
+        if (!File.Exists(buildFile)) { error.WriteLine("sspg generate: build file not found: " + Path.GetFullPath(buildFile)); return Failure; }
+        var build = Builds.BuildStore.ReadExport(buildFile);
+        build.OutputFolder = outFolder;
+        if (build.IsLegacy) { error.WriteLine("sspg generate: this build keeps the earlier file names; save it from the app."); return Failure; }
+        if (Environment(options, "generate", error, outFolder) is not { } environment) return Usage;
+        var plan = Builds.BuildGenerator.Plan(build, environment);
+        output.WriteLine($"Build \"{build.Name}\" → {outFolder}");
+        output.WriteLine("What it does:");
+        foreach (var assignment in plan.Compiled.Assignments) output.WriteLine("  • " + assignment.Summary);
+        output.WriteLine("Safety check:");
+        if (plan.Check.Items.Count == 0) output.WriteLine("  No problems found.");
+        foreach (var group in plan.Check.Items.GroupBy(i => i.Group).OrderBy(g => g.Key))
+        {
+            output.WriteLine($"  {group.Key} ({group.Count()}):");
+            foreach (var item in group)
+                output.WriteLine("    - " + (item.AssignmentName.Length > 0 ? item.AssignmentName + ": " : "") + item.Message +
+                    (item.Fixes.Count > 0 ? "  [Fix: " + string.Join(" | ", item.Fixes.Select(f => f.PlainLabel)) + "]" : ""));
+        }
+        foreach (var note in plan.Notes) output.WriteLine("Note: " + note);
+        output.WriteLine("Changes: " + plan.People.Text + ".");
+        foreach (var file in plan.Files.Where(f => f.Change != Builds.FileChangeKind.Unchanged))
+        {
+            output.WriteLine($"  {file.Change}: {file.RelativePath}{(file.HandEdited ? " (changed by hand)" : "")}");
+            if (file.UnifiedDiff is { Length: > 0 } diff) foreach (var line in diff.Split('\n', StringSplitOptions.RemoveEmptyEntries)) output.WriteLine("    " + line);
+            foreach (var record in file.RecordSummary) output.WriteLine("    " + record);
+        }
+        if (!plan.Check.CanSave) { error.WriteLine("sspg generate: fix the blocking problems first; nothing was written."); return Failure; }
+        if (options.Has("dry-run")) { output.WriteLine(plan.HasChanges ? "Dry run: nothing was written." : "Dry run: everything is already up to date."); Directory.Delete(plan.StagingFolder, true); return Ok; }
+        var result = Builds.BuildGenerator.Apply(plan, choice.Value);
+        output.WriteLine(result.Message);
+        foreach (var kept in result.KeptTheirs) output.WriteLine("  Kept your hand-edited " + kept);
+        return Ok;
+    }
+
+    private static int DemoBuild(CommandLine options, TextWriter output, TextWriter error)
+    {
+        if (options.Get("demo") is not { Length: > 0 } demo) { error.WriteLine("sspg demo-build: --demo <demo folder> is required."); return Usage; }
+        if (options.Get("out") is not { Length: > 0 } target) { error.WriteLine("sspg demo-build: --out <file.sspgbuild.json> is required."); return Usage; }
+        var environment = Builds.BuildEnvironmentLoader.FromDemo(Path.GetFullPath(demo));
+        var build = Builds.DemoBuildFactory.Create(environment);
+        var path = Path.GetFullPath(target);
+        if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
+        Builds.BuildStore.WriteExport(build, path);
+        output.WriteLine("Demo build written to " + path);
+        foreach (var assignment in Assignments.AssignmentCompiler.Compile(build, environment).Assignments) output.WriteLine("  • " + assignment.Summary);
+        return Ok;
+    }
+
     private static int Stub(string command, TextWriter error)
     {
         error.WriteLine($"sspg {command}: not yet implemented");
@@ -290,7 +372,7 @@ public sealed class CommandLine
     public bool Has(string name) => values.ContainsKey(name);
 
     /// <summary>Options that may appear without a value.</summary>
-    private static readonly HashSet<string> Flags = new(["json"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> Flags = new(["json", "dry-run"], StringComparer.OrdinalIgnoreCase);
 
     public static CommandLine Parse(IEnumerable<string> arguments)
     {
