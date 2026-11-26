@@ -10,6 +10,120 @@
       <TextBlock Classes="page-title" Text="{Binding Title}" />
       <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
     </StackPanel>
-    <c:EmptyState Title="{Binding EmptyTitle}" Text="{Binding EmptyText}" ActionText="{Binding EmptyAction}" Command="{Binding ScanCommand}" />
+
+    <WrapPanel DockPanel.Dock="Top" Margin="{DynamicResource GapBelowM}" IsVisible="{Binding Host.IsReady}">
+      <TextBox Name="SearchBox" Text="{Binding SearchText}" Width="260" Margin="0,0,16,4" PlaceholderText="{l:Tr 'Search outfits…'}"
+               AutomationProperties.Name="{l:Tr 'Search outfits'}" />
+      <TextBlock Classes="muted" Text="{l:Tr 'Fits:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
+      <ComboBox Name="FitsFilter" ItemsSource="{Binding FitsOptions}" SelectedItem="{Binding SelectedFits}" MinWidth="140" Margin="0,0,0,4"
+                AutomationProperties.Name="{l:Tr 'Show outfits that fit'}" />
+    </WrapPanel>
+
+    <Panel>
+      <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Host.IsLoading}">
+        <c:LoadingIcon Width="48" Height="48" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding Host.ProgressText}" HorizontalAlignment="Center" />
+      </StackPanel>
+      <c:NoticeCard Severity="Blocking" MaxWidth="560" VerticalAlignment="Center" IsVisible="{Binding Host.IsFailed}"
+                    Title="{Binding Host.ErrorText}" Details="{Binding Host.ErrorDetails}" Actions="{Binding ErrorActions}" />
+      <c:EmptyState IsVisible="{Binding Host.IsEmpty}" Title="{Binding EmptyTitle}" Text="{Binding EmptyText}"
+                    ActionText="{Binding EmptyAction}" Command="{Binding ScanCommand}" />
+
+      <Grid ColumnDefinitions="240,*,340" IsVisible="{Binding Host.IsReady}">
+        <!-- Outfit mods -->
+        <c:Card Padding="10" Header="{l:Tr 'Outfit mods'}" Margin="0,0,12,0">
+          <ListBox Name="ModList" Classes="virtual-list" ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}"
+                   AutomationProperties.Name="{l:Tr 'Outfit mods'}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:OutfitModOption">
+                <Grid ColumnDefinitions="*,Auto" AutomationProperties.Name="{Binding AccessibleName}">
+                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="1" Classes="caption" Text="{Binding CountText}" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </c:Card>
+
+        <!-- Cards -->
+        <DockPanel Grid.Column="1" Margin="0,0,12,0">
+          <TabStrip DockPanel.Dock="Top" Name="Tabs" SelectedIndex="{Binding SelectedTab}" Margin="0,0,0,8" AutomationProperties.Name="{l:Tr 'Which outfits to show'}">
+            <TabStripItem Content="{Binding NotGivenTabText}" AutomationProperties.Name="{Binding NotGivenTabText}" />
+            <TabStripItem Content="{Binding GivenTabText}" AutomationProperties.Name="{Binding GivenTabText}" />
+          </TabStrip>
+          <Panel>
+            <!-- Virtualized (VirtualizingStackPanel); each item is one flat card. -->
+            <ListBox Name="CardList" ItemsSource="{Binding Cards}" SelectedItem="{Binding SelectedCard}" IsVisible="{Binding HasCards}"
+                     Background="Transparent" AutomationProperties.Name="{l:Tr 'Outfits'}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:OutfitCard">
+                  <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding AccessibleName}" Margin="0,4">
+                    <!-- Picture placeholder (pictures come later) -->
+                    <Border Classes="raised" Width="56" Height="56" Padding="0" Margin="0,0,12,0" ToolTip.Tip="{l:Tr 'No picture yet'}">
+                      <Path Data="M 6,8 L 14,3 L 18,6 L 22,3 L 30,8 L 26,15 L 24,13 L 24,30 L 12,30 L 12,13 L 10,15 Z" Fill="{DynamicResource MutedBrush}"
+                            Stretch="Uniform" Margin="12" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="caption" Text="{Binding FromText}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="caption" Text="{Binding PiecesText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
+                      <Border Classes="raised" Padding="8,2" CornerRadius="10" HorizontalAlignment="Right">
+                        <TextBlock Classes="caption" Text="{Binding SexBadge}" />
+                      </Border>
+                      <Border Padding="8,2" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource WarningBrush}" HorizontalAlignment="Right"
+                              IsVisible="{Binding HasWarning}" ToolTip.Tip="{Binding WarningTip}">
+                        <TextBlock Classes="caption" Text="{Binding WarningChip}" Foreground="{DynamicResource WarningBrush}" />
+                      </Border>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <c:EmptyState IsVisible="{Binding HasNoCards}" Title="{l:Tr 'Nothing here'}" Text="{Binding NoMatchText}"
+                          ActionText="{l:Tr 'Clear search and filters'}" Command="{Binding ClearFiltersCommand}" />
+          </Panel>
+        </DockPanel>
+
+        <!-- Detail -->
+        <c:Card Grid.Column="2" Padding="16">
+          <DockPanel>
+            <Button DockPanel.Dock="Bottom" Name="AssignButton" Content="{Binding PrimaryActionText}" Command="{Binding AssignCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,12,0,0"
+                    AutomationProperties.Name="{l:Tr 'Give this outfit to people'}" />
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Spacing="{DynamicResource SpaceS}">
+                <TextBlock Classes="muted" Text="{Binding PickOutfitText}" TextWrapping="Wrap" IsVisible="{Binding !HasDetail}" />
+                <Panel IsVisible="{Binding HasDetail}">
+                  <StackPanel DataContext="{Binding Detail}" x:DataType="vm:OutfitDetail" Spacing="{DynamicResource SpaceS}">
+                    <TextBlock Classes="section-header" Text="{Binding Title}" TextWrapping="Wrap" Margin="0" />
+                    <TextBlock Classes="caption" Text="{Binding FromText}" />
+                    <TextBlock Text="{Binding Fits}" FontWeight="SemiBold" />
+                    <TextBlock Classes="overline" Text="{l:Tr 'WHAT IS IN IT'}" Margin="0,6,0,0" />
+                    <TextBlock Text="{Binding Pieces}" TextWrapping="Wrap" />
+                    <TextBlock Classes="overline" Text="{l:Tr 'WHO GETS IT'}" Margin="0,6,0,0" />
+                    <ItemsControl ItemsSource="{Binding WhoGetsIt}">
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,0,0,2" /></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Notices}" Margin="0,6,0,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:NoticeItem">
+                          <c:NoticeCard Severity="{Binding Severity}" Title="{Binding Title}" Messages="{Binding Messages}" Actions="{Binding Actions}" Details="{Binding Details}" Margin="0,0,0,8" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Expander Header="{l:Tr 'Technical details'}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Tr 'Technical details'}">
+                      <TextBox Text="{Binding Technical}" IsReadOnly="True" TextWrapping="Wrap" FontSize="{DynamicResource FontSizeCaption}"
+                               AutomationProperties.Name="{l:Tr 'Technical details'}" />
+                    </Expander>
+                  </StackPanel>
+                </Panel>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </c:Card>
+      </Grid>
+    </Panel>
   </DockPanel>
 </UserControl>

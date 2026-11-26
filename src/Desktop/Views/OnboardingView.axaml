@@ -74,7 +74,7 @@
           <Button DockPanel.Dock="Right" Classes="primary" Content="{l:Tr 'Scan my mods ▸'}" Command="{Binding ScanCommand}"
                   IsVisible="{Binding IsChoosing}" AutomationProperties.Name="{l:Tr 'Scan my mods'}" />
           <Button DockPanel.Dock="Right" Classes="primary" Content="{l:Tr 'Continue'}" Command="{Binding ContinueAnywayCommand}"
-                  IsVisible="{Binding HasScanProblems}" AutomationProperties.Name="{l:Tr 'Continue without the skipped mods'}" />
+                  IsVisible="{Binding CanContinue}" AutomationProperties.Name="{l:Tr 'Continue without the skipped mods'}" />
           <Panel />
         </DockPanel>
       </StackPanel>

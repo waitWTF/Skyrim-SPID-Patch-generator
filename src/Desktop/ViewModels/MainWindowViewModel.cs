@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 using WearableDistributor.Desktop.Controls;
 using WearableDistributor.Desktop.Dialogs;
 using WearableDistributor.Desktop.Onboarding;
+using WearableDistributor.Desktop.Session;
+using WearableDistributor.Session;
 
 namespace WearableDistributor.Desktop.ViewModels;
 
@@ -28,23 +30,98 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
     private readonly Stack<NavItemViewModel> history = new();
     private bool navigatingBack;
 
-    public MainWindowViewModel(ISetupCandidatesProvider? setupProvider = null, bool showOnboarding = true)
+    /// <param name="setupProvider">Onboarding's setup list and first scan; the real <see cref="SessionSetupCandidatesProvider"/> by default.</param>
+    /// <param name="host">The shared game session; a new one with the per-user folders by default.</param>
+    public MainWindowViewModel(ISetupCandidatesProvider? setupProvider = null, bool showOnboarding = true, SessionHost? host = null)
     {
         Dialog = new AppDialogService();
-        Onboarding = new OnboardingViewModel(setupProvider ?? new FakeSetupCandidatesProvider(), Dialog);
+        Host = host ?? new SessionHost();
+        Onboarding = new OnboardingViewModel(setupProvider ?? new SessionSetupCandidatesProvider(Host), Dialog);
         Onboarding.Completed += (_, candidate) => FinishOnboarding(candidate);
+        People = new PeopleViewModel(this, Host, Dialog);
+        Outfits = new OutfitsViewModel(this, Host, Dialog);
+        People.AssignRequested += (_, targets) => _ = AssignAsync(targets);
+        Outfits.AssignRequested += (_, targets) => _ = AssignAsync(targets);
         NavItems =
         [
-            new("people", Loc.T("People"), Loc.T("Who gets new clothes"), new PeopleViewModel(this), Select),
-            new("outfits", Loc.T("Outfits"), Loc.T("What they can wear"), new OutfitsViewModel(this), Select),
+            new("people", Loc.T("People"), Loc.T("Who gets new clothes"), People, Select),
+            new("outfits", Loc.T("Outfits"), Loc.T("What they can wear"), Outfits, Select),
             new("rules", Loc.T("Rules"), Loc.T("Who wears what"), new RulesViewModel(this), Select),
             new("builds", Loc.T("Builds"), Loc.T("Saved sets of rules"), new BuildsViewModel(this), Select),
-            new("settings", Loc.T("Settings"), Loc.T("Language and text size"), new SettingsViewModel(), Select),
+            new("settings", Loc.T("Settings"), Loc.T("Language, text size and game setup"), new SettingsViewModel(this), Select),
         ];
         IsOnboarding = showOnboarding;
         NavItems[0].IsSelected = true;
         StatusText = Loc.T("Ready. Scan your mods to get started.");
+        Host.PropertyChanged += (_, e) => OnHostChanged(e.PropertyName);
+        Host.Opened += (_, _) => UpdateFromSession();
+        Host.CategoriesChanged += (_, _) => UpdateFromSession();
     }
+
+    public SessionHost Host { get; }
+    public PeopleViewModel People { get; }
+    public OutfitsViewModel Outfits { get; }
+
+    /// <summary>"Your mods changed since the last save – [Check &amp; update]".</summary>
+    public bool ShowChangedBanner => Host.HasChanges && !Host.IsLoading;
+    public IReadOnlyList<string> ChangedBannerMessages => [Loc.T("Check again so People and Outfits show what is in your game now.")];
+    public IReadOnlyList<NoticeAction> ChangedBannerActions => [new(Loc.T("Check & update"), ScanCommand)];
+
+    private void OnHostChanged(string? property)
+    {
+        switch (property)
+        {
+            case nameof(SessionHost.State):
+                IsBusy = Host.IsLoading;
+                if (Host.IsFailed) StatusText = Host.ErrorText ?? Loc.T("Something went wrong while reading your mods.");
+                else if (Host.IsEmpty && !Host.Session.IsOpen) StatusText = Loc.T("Ready. Scan your mods to get started.");
+                OnPropertyChanged(nameof(ShowChangedBanner));
+                break;
+            case nameof(SessionHost.Progress): Progress = Host.Progress; break;
+            case nameof(SessionHost.ProgressText): if (Host.IsLoading) StatusText = Host.ProgressText; break;
+            case nameof(SessionHost.HasChanges): OnPropertyChanged(nameof(ShowChangedBanner)); break;
+        }
+    }
+
+    /// <summary>Header label, sidebar summary and status text from the open session.</summary>
+    private void UpdateFromSession()
+    {
+        var session = Host.Session;
+        if (!session.IsOpen) return;
+        SetupLabel = session.SetupLabel;
+        var people = session.Npcs.Count.ToString("N0", Loc.Culture);
+        SummaryTitle = Loc.F($"{people} people · {session.OutfitMods.Count} outfit mods");
+        var dressed = session.Npcs.Count(n => n.Dress.IsDressedByRule);
+        SummaryText = dressed == 0 ? Loc.T("No rules yet. Nothing in your game changes.")
+            : Loc.F($"No rules of yours yet. Your mods already dress {dressed} people.");
+        StatusText = session.Skipped.Count > 0
+            ? Loc.F($"Ready. {people} people and {session.Outfits.Count} outfits found. {session.Skipped.Count} mods could not be read and were skipped.")
+            : Loc.F($"Ready. {people} people and {session.Outfits.Count} outfits found. Nothing in your game or mods was changed.");
+    }
+
+    /// <summary>Opens the setup saved by an earlier run (no onboarding); progress goes to the status bar.</summary>
+    public async Task OpenSavedAsync(SessionSettings saved)
+    {
+        GameSetupCandidate? setup;
+        try { setup = await Host.Session.RestoreAsync(saved); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { setup = null; }
+        if (setup is null) { ShowOnboarding(); return; }
+        SetupLabel = GameSession.LabelFor(setup);
+        try { await Host.OpenAsync(setup); }
+        catch (Exception e) when (e is not OperationCanceledException) { /* Host shows the error state. */ }
+    }
+
+    /// <summary>Window activated: notice mods that changed while the app was in the background.</summary>
+    public void CheckForChanges() => Host.CheckForChanges();
+
+    private Task AssignAsync(AssignTargets targets)
+    {
+        var count = targets.OutfitIds.Count > 0 ? Loc.F($"{targets.OutfitIds.Count} outfits") : Loc.F($"{targets.People.Count} people");
+        return Dialog.ShowAsync(DialogRequest.Info(Loc.T("The rule wizard comes next"),
+            Loc.F($"You picked {count}. Making a rule from them arrives in a later step of this preview.")));
+    }
+
+    public void ChangeSetup() => ShowOnboarding();
 
     public AppDialogService Dialog { get; }
     public OnboardingViewModel Onboarding { get; }
@@ -102,25 +179,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
             : candidate.Detail is null ? candidate.Title : $"{candidate.Title} · {candidate.Detail}";
         IsOnboarding = false;
         StatusText = Loc.T("Ready.");
+        UpdateFromSession();
     }
 
-    [RelayCommand] private void ShowOnboarding()
+    [RelayCommand] public void ShowOnboarding()
     {
         IsOnboarding = true;
         _ = Onboarding.LoadAsync();
     }
 
+    /// <summary>Scan button and "Check &amp; update": reads the open setup again, or asks where the game is first.</summary>
     [RelayCommand] public async Task ScanAsync()
     {
-        if (IsBusy) return;
-        IsBusy = true; Progress = 0;
-        try
-        {
-            // Placeholder: the real scanner (WS1/WS3) reports through the same status bar.
-            for (var i = 1; i <= 10; i++) { await Task.Delay(40); Progress = i * 10; StatusText = Loc.F($"Reading your mods… {i * 10} of 100"); }
-            StatusText = Loc.T("Ready. Nothing in your game or mods was changed.");
-        }
-        finally { IsBusy = false; }
+        if (Host.IsLoading) return;
+        if (Host.Session.Setup is null) { ShowOnboarding(); return; }
+        await Host.RescanAsync();
     }
 
     [RelayCommand] private async Task CheckAndSave()

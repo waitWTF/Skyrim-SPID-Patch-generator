@@ -60,7 +60,11 @@ public sealed partial class OnboardingViewModel : PageViewModel
 
     public IReadOnlyList<string> FindFailedMessages => [Loc.T("You can still try the demo or choose the folder yourself.")];
     public IReadOnlyList<Controls.NoticeAction> FindFailedActions => [new(Loc.T("Try again"), RetryCommand)];
-    public IReadOnlyList<Controls.NoticeAction> ProblemActions => [new(Loc.T("Show which"), ShowSkippedCommand), new(Loc.T("Try again"), TryAgainCommand)];
+    public IReadOnlyList<Controls.NoticeAction> ProblemActions => ScanFailed
+        ? [new(Loc.T("Choose again"), BackToChoicesCommand), new(Loc.T("Try again"), TryAgainCommand)]
+        : [new(Loc.T("Show which"), ShowSkippedCommand), new(Loc.T("Try again"), TryAgainCommand)];
+
+    [RelayCommand] private void BackToChoices() { ScanFailed = false; State = OnboardingState.Choose; }
 
     public async Task LoadAsync()
     {
@@ -90,7 +94,6 @@ public sealed partial class OnboardingViewModel : PageViewModel
         var choice = SelectedChoice;
         if (choice is null || State == OnboardingState.Scanning) return;
         var candidate = choice.Candidate;
-        if (candidate.Kind == SetupKind.Demo) { Completed?.Invoke(this, candidate); return; }
         if (candidate.Kind == SetupKind.ChooseFolder)
         {
             var path = PickFolder is null ? null : await PickFolder();
@@ -110,6 +113,17 @@ public sealed partial class OnboardingViewModel : PageViewModel
             lastOutcome = await provider.ScanAsync(candidate, progress, work.Token);
         }
         catch (OperationCanceledException) { State = OnboardingState.Choose; return; }
+        catch (SetupNotFoundException)
+        {
+            Fail(Loc.T("That folder doesn't look like a Skyrim setup. Choose the game folder, its Data folder, or your Mod Organizer 2 folder."));
+            return;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Fail(Loc.T("We couldn't read your mods. Nothing in your game or mods was changed. Try again, or choose another setup."));
+            return;
+        }
+        ScanFailed = false;
         if (lastOutcome.Skipped.Count > 0)
         {
             ProblemText = Loc.F($"We couldn't read {lastOutcome.Skipped.Count} mods. They were skipped.");
@@ -121,6 +135,19 @@ public sealed partial class OnboardingViewModel : PageViewModel
     }
 
     private SetupCandidate? pendingCandidate;
+
+    /// <summary>The scan did not work at all: show what happened and what to do; "Continue" is hidden.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanContinue), nameof(ProblemActions))] public partial bool ScanFailed { get; set; }
+    public bool CanContinue => HasScanProblems && !ScanFailed;
+
+    private void Fail(string message)
+    {
+        ScanFailed = true; lastOutcome = null; pendingCandidate = null;
+        ProblemText = message;
+        State = OnboardingState.ScanProblems;
+    }
+
+    partial void OnStateChanged(OnboardingState value) => OnPropertyChanged(nameof(CanContinue));
 
     [RelayCommand] private void CancelScan() => work?.Cancel();
 

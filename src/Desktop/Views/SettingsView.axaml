@@ -12,6 +12,13 @@
       <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
     </StackPanel>
     <StackPanel Spacing="{DynamicResource SpaceL}" MaxWidth="640" HorizontalAlignment="Left">
+      <c:Card Header="{l:Tr 'Game setup'}">
+        <StackPanel Spacing="{DynamicResource SpaceS}">
+          <TextBlock Classes="caption" Text="{l:Tr 'Where your game and mods are. Nothing in your game or mods is changed by scanning.'}" />
+          <Button Content="{l:Tr 'Change game setup…'}" Command="{Binding ChangeSetupCommand}" HorizontalAlignment="Left"
+                  AutomationProperties.Name="{l:Tr 'Change game setup'}" />
+        </StackPanel>
+      </c:Card>
       <c:Card Header="{l:Tr 'Text size'}">
         <StackPanel Spacing="{DynamicResource SpaceS}">
           <TextBlock Classes="caption" Text="{l:Tr 'Makes every text in the app bigger or smaller.'}" />

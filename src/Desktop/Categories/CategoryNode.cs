@@ -19,6 +19,8 @@ public sealed partial class CategoryNode : ObservableObject
 
     public string Name { get; }
     public int Count { get; }
+    /// <summary>Optional stable id (a Core category id such as <c>bandits.archers</c>).</summary>
+    public string Id { get; init; } = "";
     public CategoryNode? Parent { get; private set; }
     public ObservableCollection<CategoryNode> Children { get; } = [];
     public bool HasChildren => Children.Count > 0;

@@ -493,6 +493,36 @@
     <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}" />
   </Style>
 
+  <!-- TabStrip / TabStripItem: the same look, for sub-tabs above a list (People, Outfits) -->
+  <Style Selector="TabStripItem">
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="TabBorder" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TabStripItem:pointerover /template/ Border#TabBorder">
+    <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+  </Style>
+  <Style Selector="TabStripItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="TabStripItem:selected /template/ Border#TabBorder">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="TabStripItem:focus-visible /template/ Border#TabBorder">
+    <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+  </Style>
+
   <!-- ProgressBar: thin 5 px bar; indeterminate pulses -->
   <Style Selector="ProgressBar">
     <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />

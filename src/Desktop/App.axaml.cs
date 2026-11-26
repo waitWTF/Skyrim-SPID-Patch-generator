@@ -20,9 +20,13 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var vm = new MainWindowViewModel();
+            // Onboarding only on the first run; afterwards the saved setup opens straight away (Settings › Change game setup…).
+            var saved = WearableDistributor.Session.SessionSettings.Load();
+            var firstRun = !(saved.FirstRunDone && saved.HasSetup);
+            var vm = new MainWindowViewModel(showOnboarding: firstRun);
             desktop.MainWindow = new MainWindow { DataContext = vm };
-            _ = vm.Onboarding.LoadAsync();
+            if (firstRun) _ = vm.Onboarding.LoadAsync();
+            else _ = vm.OpenSavedAsync(saved);
         }
         base.OnFrameworkInitializationCompleted();
     }
