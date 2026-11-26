@@ -17,7 +17,7 @@ foreach ($requiredNotice in @('THIRD_PARTY_NOTICES.md','licenses\GPL-3.0.txt','d
 
 [xml] $projectMetadata = Get-Content -LiteralPath (Join-Path $repoPath 'src\Wpf\WearableDistributor.csproj') -Raw
 $version = $projectMetadata.Project.PropertyGroup.Version | Select-Object -First 1
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a numeric application version in the project.' }
+if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw 'Expected a semantic application version (for example 0.5.0 or 0.5.0-nightly) in the project.' }
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $bundlePath = Join-Path $outputPath "SkyrimSPIDPatchGenerator-GitHub-v$version-preview-$timestamp"
 $appPath = Join-Path $bundlePath 'app'
