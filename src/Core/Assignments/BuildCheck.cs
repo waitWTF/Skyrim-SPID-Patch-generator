@@ -18,10 +18,17 @@ public sealed record BuildCheckItem(
     string Message,
     SafetyFinding? Safety,
     IReadOnlyList<ProposedChange> Fixes,
-    SpidFinding? Optimizer = null);
+    SpidFinding? Optimizer = null)
+{
+    /// <summary>One-click overlap resolutions (ours vs another mod, or ours vs ours). Apply with <see cref="AssignmentCompiler.ApplyOverlapChoice"/>.</summary>
+    public IReadOnlyList<OverlapChoice> Choices { get; init; } = [];
+    public OverlapFinding? Overlap { get; init; }
+}
 
 public sealed record BuildCheckReport(CompiledBuild Compiled, IReadOnlyList<BuildCheckItem> Items, IReadOnlyList<SpidFinding> OptimizerFindings)
 {
+    /// <summary>Overlaps that involve this build, each with its choices.</summary>
+    public IReadOnlyList<OverlapFinding> Overlaps { get; init; } = [];
     public IReadOnlyList<BuildCheckItem> Blocking => Items.Where(i => i.Group == CheckGroup.Blocking).ToList();
     public IReadOnlyList<BuildCheckItem> ShouldFix => Items.Where(i => i.Group == CheckGroup.ShouldFix).ToList();
     public IReadOnlyList<BuildCheckItem> Fyi => Items.Where(i => i.Group == CheckGroup.FYI).ToList();
@@ -74,9 +81,15 @@ public static partial class AssignmentCompiler
             }
         }
         var optimizer = Optimize(compiled, environment);
+        var overlaps = OverlapResolution.Find(compiled, optimizer, environment);
         foreach (var finding in optimizer.Where(f => f.Lines.Any(l => IsOurs(l, build))))
-            items.Add(new BuildCheckItem(CheckGroup.FYI, "", "", "", "", finding.PlainMessage, null, [], finding));
-        return new BuildCheckReport(compiled, items, optimizer);
+        {
+            if (overlaps.FirstOrDefault(o => ReferenceEquals(o.Finding, finding)) is { } overlap)
+                items.Add(new BuildCheckItem(overlap.Decided ? CheckGroup.Ignored : CheckGroup.FYI, overlap.AssignmentId, overlap.AssignmentName, "", "", finding.PlainMessage, null,
+                    overlap.Choices.Select(c => c.AsProposedChange).OfType<ProposedChange>().ToList(), finding) { Choices = overlap.Choices, Overlap = overlap });
+            else items.Add(new BuildCheckItem(CheckGroup.FYI, "", "", "", "", finding.PlainMessage, null, [], finding));
+        }
+        return new BuildCheckReport(compiled, items, optimizer) { Overlaps = overlaps };
     }
 
     /// <summary>The optimizer over the user's whole <c>_DISTR.ini</c> set plus this build's compiled file.</summary>

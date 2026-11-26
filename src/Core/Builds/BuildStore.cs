@@ -121,6 +121,15 @@ public sealed class BuildStore
         Save();
     }
 
+    /// <summary>Applies a one-click overlap choice to the build and saves. Returns false when it no longer applies.</summary>
+    public bool ApplyOverlapChoice(string id, OverlapChoice choice)
+    {
+        var build = Find(id);
+        if (!AssignmentCompiler.ApplyOverlapChoice(build, choice)) return false;
+        Save();
+        return true;
+    }
+
     public void LinkProfile(string id, string instance, string profile)
     {
         var build = Find(id);
