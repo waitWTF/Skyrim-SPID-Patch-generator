@@ -27,7 +27,7 @@ public sealed partial class BuildWorkspace : ObservableObject
     private readonly SessionHost host;
     private readonly Stack<WorkspaceEdit> undo = new();
     private readonly Stack<WorkspaceEdit> redo = new();
-    private readonly Dictionary<string, BuildEnvironment> environments = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Task<BuildEnvironment>> environments = new(StringComparer.OrdinalIgnoreCase);
     private int sessionGeneration;
 
     public BuildWorkspace(SessionHost host, string? settingsPath = null)
@@ -276,14 +276,16 @@ public sealed partial class BuildWorkspace : ObservableObject
     /// </summary>
     public async Task<BuildEnvironment?> EnvironmentAsync(Build build)
     {
-        if (!host.Session.IsOpen || host.Session.View is not { } view) return null;
-        var key = sessionGeneration + "|" + build.OutputFolder;
-        if (environments.TryGetValue(key, out var cached)) return cached;
-        // TODO(core): use GameSession.BuildEnvironment() once it lands, so the session's corrected groups and its
-        // already-open plugins are reused instead of reading the setup a second time here.
-        var folder = build.OutputFolder;
-        var environment = await Task.Run(() => BuildEnvironmentLoader.FromView(view, folder.Length > 0 ? folder : null));
-        return environments[key] = environment;
+        if (!host.Session.IsOpen) return null;
+        // One per opened session: the session's own people (with group corrections), other mods' files and plugins.
+        // The build's own distribution file is left out of "other mods" by name when checking and simulating.
+        var key = sessionGeneration.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!environments.TryGetValue(key, out var pending))
+        {
+            var session = host.Session;
+            environments[key] = pending = Task.Run(session.BuildEnvironment);
+        }
+        return await pending;
     }
 
     /// <summary>People a target reaches, from the open session's people (with the user's group corrections).</summary>

@@ -39,8 +39,8 @@
         </StackPanel>
         <ItemsControl ItemsSource="{Binding Suggestions}" IsVisible="{Binding ShowSuggestions}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <TextBlock Classes="caption" Text="{Binding}" Margin="0,0,0,4" />
+            <DataTemplate x:DataType="vm:NoticeItem">
+              <c:NoticeCard Severity="{Binding Severity}" Title="{Binding Title}" Messages="{Binding Messages}" Actions="{Binding Actions}" Margin="0,0,0,6" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

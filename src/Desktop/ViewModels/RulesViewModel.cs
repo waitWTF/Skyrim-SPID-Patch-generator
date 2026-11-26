@@ -91,7 +91,7 @@ public sealed partial class RulesViewModel : PageViewModel
     public string UndoTip => workspace.UndoLabel is { } label ? Loc.F($"Undo: {label}") : Loc.T("Nothing to undo");
     public string RedoTip => workspace.RedoLabel is { } label ? Loc.F($"Redo: {label}") : Loc.T("Nothing to redo");
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSuggestions), nameof(SuggestionText))] public partial IReadOnlyList<string> Suggestions { get; private set; } = [];
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSuggestions), nameof(SuggestionText))] public partial IReadOnlyList<NoticeItem> Suggestions { get; private set; } = [];
     [ObservableProperty] public partial bool ShowSuggestions { get; set; }
     [ObservableProperty] public partial bool CanFixSuggestions { get; private set; }
     public bool HasSuggestions => Suggestions.Count > 0;
@@ -104,8 +104,22 @@ public sealed partial class RulesViewModel : PageViewModel
     [RelayCommand] private void UndoToast() { workspace.Undo(); ToastText = null; toastTimer.Stop(); }
     [RelayCommand] private void ToggleSuggestions() => ShowSuggestions = !ShowSuggestions;
 
-    // TODO(core): overlap-resolution ProposedChanges (BuildCheckItem.Fixes on optimizer findings) will make [Fix] apply them here.
-    [RelayCommand] private void FixSuggestions() { }
+    private IReadOnlyList<OverlapChoice> firstChoices = [];
+
+    /// <summary>[Fix]: the first (recommended) choice of every open overlap, as one undoable edit.</summary>
+    [RelayCommand] public void FixSuggestions()
+    {
+        var choices = firstChoices;
+        if (choices.Count == 0) return;
+        workspace.Edit(workspace.Active, Loc.T("Suggestions applied"), b => { foreach (var choice in choices) AssignmentCompiler.ApplyOverlapChoice(b, choice); });
+    }
+
+    /// <summary>One choice button on a suggestion ("Use my rule", "Mix them randomly"…).</summary>
+    [RelayCommand] private void Choose(object? parameter)
+    {
+        if (parameter is OverlapChoice choice)
+            workspace.Edit(workspace.Active, choice.PlainLabel, b => AssignmentCompiler.ApplyOverlapChoice(b, choice));
+    }
 
     public void Refresh()
     {
@@ -160,9 +174,11 @@ public sealed partial class RulesViewModel : PageViewModel
             if (environment is null || version != suggestionVersion) { if (environment is null) Suggestions = []; return; }
             var report = await Task.Run(() => AssignmentCompiler.CheckBuild(build, environment));
             if (version != suggestionVersion) return;
-            var optimizer = report.Items.Where(i => i.Optimizer is not null).ToList();
-            Suggestions = optimizer.Select(i => i.Message).Distinct().ToList();
-            CanFixSuggestions = optimizer.Any(i => i.Fixes.Count > 0);
+            var optimizer = report.Items.Where(i => (i.Optimizer is not null || i.Overlap is not null) && i.Group != CheckGroup.Ignored).DistinctBy(i => i.Message).ToList();
+            Suggestions = optimizer.Select(i => new NoticeItem(Controls.NoticeSeverity.Fyi, i.Message, [],
+                i.Choices.Select(c => new Controls.NoticeAction(c.PlainLabel, ChooseCommand, c)).ToList())).ToList();
+            firstChoices = optimizer.Where(i => i.Choices.Count > 0).Select(i => i.Choices[0]).ToList();
+            CanFixSuggestions = firstChoices.Count > 0;
             OnPropertyChanged(nameof(FixTip));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)

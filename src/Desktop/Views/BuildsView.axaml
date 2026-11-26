@@ -50,6 +50,11 @@
                       AutomationProperties.Name="{l:Tr 'Mod Organizer 2 profile for this build'}" Margin="0,0,0,4" />
             <TextBlock Classes="caption" Text="{Binding NoProfilesText}" IsVisible="{Binding !HasProfiles}" VerticalAlignment="Center" />
           </WrapPanel>
+          <StackPanel Spacing="{DynamicResource SpaceXs}">
+            <CheckBox Name="WinsOverOthers" IsChecked="{Binding WinsOverOtherMods}" Content="{l:Tr 'My rules win over other mods’ outfit rules'}"
+                      AutomationProperties.Name="{l:Tr 'My rules win over other mods’ outfit rules'}" />
+            <TextBlock Classes="caption" Text="{Binding WinsHelp}" />
+          </StackPanel>
           <WrapPanel IsVisible="{Binding HasSeveralBuilds}">
             <TextBlock Text="{l:Tr 'When two builds dress the same people:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
             <ComboBox ItemsSource="{Binding WinnerChoices}" SelectedItem="{Binding Winner}" MinWidth="180" Margin="0,0,8,4"

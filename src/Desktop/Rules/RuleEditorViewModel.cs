@@ -631,7 +631,7 @@ public sealed partial class RuleEditorViewModel : PageViewModel
             PlainSummary = summary;
             Fill(newReport);
             if (planError is not null) CheckError = planError;
-            PeopleDiffText = newPlan?.People.Text ?? "";
+            PeopleDiffText = newPlan is null ? "" : newPlan.People.Text + RenameNote(newPlan);
             FileChangesText = newPlan is null ? "" : FileChanges(newPlan);
             CompiledLinesText = Lines(newReport.Compiled, Rule?.Id);
         }
@@ -695,7 +695,10 @@ public sealed partial class RuleEditorViewModel : PageViewModel
     private NoticeItem ToNotice(BuildCheckItem item)
     {
         var actions = new List<NoticeAction>();
-        foreach (var fix in item.Fixes) actions.Add(new NoticeAction(fix.PlainLabel, ApplyFixCommand, (item, fix)));
+        // Overlaps get one-click choices (05 pattern 21); their own "leave these people out" fix is one of them.
+        foreach (var choice in item.Choices) actions.Add(new NoticeAction(choice.PlainLabel, ChooseOverlapCommand, choice));
+        if (item.Choices.Count == 0)
+            foreach (var fix in item.Fixes) actions.Add(new NoticeAction(fix.PlainLabel, ApplyFixCommand, (item, fix)));
         if (item.Safety is not null && item.Group is CheckGroup.ShouldFix or CheckGroup.FYI) actions.Add(new NoticeAction(Loc.T("Ignore"), IgnoreCommand, item));
         if (item.Group == CheckGroup.Ignored && item.Safety is not null) actions.Add(new NoticeAction(Loc.T("Stop ignoring"), UnignoreCommand, item));
         if (item.Safety is not null) actions.Add(new NoticeAction(Loc.T("Why?"), WhyCommand, item));
@@ -720,6 +723,23 @@ public sealed partial class RuleEditorViewModel : PageViewModel
             return;
         }
         if (rule == Rule) ReloadWhoFromRule();
+        Invalidate();
+        await CheckNowAsync();
+    }
+
+    /// <summary>"Use my rule" / "Let the other mod dress them" / "Mix them randomly" on an overlap (applied to the draft).</summary>
+    [RelayCommand]
+    private async Task ChooseOverlap(object? parameter)
+    {
+        if (parameter is not OverlapChoice choice) return;
+        if (!AssignmentCompiler.ApplyOverlapChoice(Draft, choice)) return;
+        if (Rule is not null && choice.AssignmentId == Rule.Id) ReloadWhoFromRule();
+        if (Rule is not null && choice.Kind == OverlapChoiceKind.MixRandomly)
+        {
+            // The two rules became one: keep editing whichever of them remains.
+            Rule = Draft.Assignments.FirstOrDefault(a => a.Id == Rule.Id) ?? Draft.Assignments.FirstOrDefault(a => a.Id == choice.OtherAssignmentId) ?? Rule;
+            RebuildShares();
+        }
         Invalidate();
         await CheckNowAsync();
     }
@@ -839,9 +859,21 @@ public sealed partial class RuleEditorViewModel : PageViewModel
     [RelayCommand] private Task AnotherRule() => shell.NewRuleAsync();
     [RelayCommand] private void SeeRules() => shell.CloseEditor("rules");
 
+    /// <summary>Turning "my rules win over other mods" on or off renames the files on the next save.</summary>
+    private static string RenameNote(GenerationPlan plan)
+    {
+        if (plan.RenamedFrom is null) return "";
+        var note = " · " + Loc.T("This save gives the build's files new names so they are read in the right order.");
+        if (plan.Files.Any(f => f.IsPlugin && f.Content is not null))
+            note += " " + Loc.T("Turn on the renamed plugin in your mod manager afterwards.");
+        return note;
+    }
+
     private static string FileChanges(GenerationPlan plan)
     {
         var text = new StringBuilder();
+        if (plan.RenamedFrom is { } old)
+            text.AppendLine(Loc.F($"Renamed: {old.Ini} → {plan.Build.Files.Ini}")).AppendLine();
         foreach (var file in plan.Files.Where(f => f.Change != FileChangeKind.Unchanged))
         {
             if (file.UnifiedDiff is { Length: > 0 } diff) text.AppendLine(diff.TrimEnd());

@@ -104,13 +104,27 @@ public sealed partial class BuildsViewModel : PageViewModel
             var setup = workspace.Host.Session.ResolvedSetup;
             Profiles = setup?.IsMo2 == true ? setup.Mo2Profiles : [];
             SelectedProfile = Selected?.Build.Mo2ProfileLink?.Profile;
-            OnPropertyChanged(nameof(HasSeveralBuilds)); OnPropertyChanged(nameof(HasProfiles));
+            OnPropertyChanged(nameof(HasSeveralBuilds)); OnPropertyChanged(nameof(HasProfiles)); OnPropertyChanged(nameof(WinsOverOtherMods));
         }
         finally { refreshing = false; }
     }
 
+    /// <summary>"My rules win over other mods' outfit rules" (on for new builds). Changing it renames the files on the next save.</summary>
+    public bool WinsOverOtherMods
+    {
+        get => Selected?.Build.WinsOverOtherMods ?? true;
+        set
+        {
+            if (Selected is not { } row || row.Build.WinsOverOtherMods == value) return;
+            workspace.Edit(row.Build, value ? Loc.T("Your rules win over other mods") : Loc.T("Other mods win over your rules"), b => b.WinsOverOtherMods = value);
+        }
+    }
+
+    public string WinsHelp => Loc.T("When another mod also gives these people an outfit, yours is used. Changing this gives the build's files new names the next time you save.");
+
     partial void OnSelectedChanged(BuildRow? value)
     {
+        OnPropertyChanged(nameof(WinsOverOtherMods));
         if (refreshing) return;
         refreshing = true;
         try { SelectedProfile = value?.Build.Mo2ProfileLink?.Profile; } finally { refreshing = false; }
@@ -132,7 +146,7 @@ public sealed partial class BuildsViewModel : PageViewModel
     /// <summary>SPID reads build files in name order and the first match wins, so the winner gets the lowest number.</summary>
     private async Task MakeWinnerAsync(BuildChoice choice)
     {
-        // TODO(core): Build.WinsOverOtherMods lands with the overlap work; until then this only orders our own builds.
+        // Between our own builds; "wins over other mods" is the separate WinsOverOtherMods switch.
         var build = workspace.Builds.First(b => b.Id == choice.Id);
         var others = workspace.Builds.Where(b => b != build && !b.IsLegacy).ToList();
         if (others.Count == 0 || others.All(o => o.Priority > build.Priority)) return;
