@@ -113,3 +113,16 @@ public sealed class OutfitEntry
 
 /// <summary>Who to show after "Give these people an outfit… ▸" or "Give this outfit to people… ▸".</summary>
 public sealed record AssignTargets(IReadOnlyList<NpcKey> People, IReadOnlyList<string> CategoryIds, IReadOnlyList<string> OutfitIds);
+
+/// <summary>
+/// The People view with a build's (possibly unsaved) rules in place: what each person would most likely wear.
+/// <see cref="FileName"/> is the build's <c>_DISTR.ini</c> name; rules from it carry the build's name as their mod.
+/// </summary>
+public sealed record BuildSimulation(WearableDistributor.Builds.Build Build, string FileName, WearableDistributor.Spid.SpidSimulation Simulation,
+    IReadOnlyDictionary<NpcKey, CurrentDress> Dress)
+{
+    public CurrentDress DressOf(NpcKey key) => Dress.GetValueOrDefault(key) ?? CurrentDress.None;
+
+    /// <summary>True when one of the build's rules dresses this person some of the time.</summary>
+    public bool IsDressedByBuild(NpcKey key) => DressOf(key).Rules.Any(r => r.Applies && r.FileName == FileName);
+}
