@@ -3,7 +3,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WearableDistributor.Desktop.Controls;
 using WearableDistributor.Desktop.Dialogs;
+using WearableDistributor.Assignments;
+using WearableDistributor.Builds;
 using WearableDistributor.Desktop.Onboarding;
+using WearableDistributor.Desktop.Rules;
 using WearableDistributor.Desktop.Session;
 using WearableDistributor.Session;
 
@@ -25,17 +28,19 @@ public sealed partial class NavItemViewModel(string key, string title, string hi
 /// The shell (PLAN §10.2): 210 px sidebar with nav + summary card, header with build switcher placeholder,
 /// setup label and Scan, content host, and the status bar with LoadingIcon, thin progress and "Check &amp; save".
 /// </summary>
-public sealed partial class MainWindowViewModel : ObservableObject, IShellActions
+public sealed partial class MainWindowViewModel : ObservableObject, IShellActions, IRuleEditorShell
 {
     private readonly Stack<NavItemViewModel> history = new();
     private bool navigatingBack;
 
     /// <param name="setupProvider">Onboarding's setup list and first scan; the real <see cref="SessionSetupCandidatesProvider"/> by default.</param>
     /// <param name="host">The shared game session; a new one with the per-user folders by default.</param>
-    public MainWindowViewModel(ISetupCandidatesProvider? setupProvider = null, bool showOnboarding = true, SessionHost? host = null)
+    /// <param name="buildSettingsPath">The builds' settings.json; next to the host's session.json by default.</param>
+    public MainWindowViewModel(ISetupCandidatesProvider? setupProvider = null, bool showOnboarding = true, SessionHost? host = null, string? buildSettingsPath = null)
     {
         Dialog = new AppDialogService();
         Host = host ?? new SessionHost();
+        Workspace = new BuildWorkspace(Host, buildSettingsPath);
         Onboarding = new OnboardingViewModel(setupProvider ?? new SessionSetupCandidatesProvider(Host), Dialog);
         Onboarding.Completed += (_, candidate) => FinishOnboarding(candidate);
         People = new PeopleViewModel(this, Host, Dialog);
@@ -46,9 +51,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
         [
             new("people", Loc.T("People"), Loc.T("Who gets new clothes"), People, Select),
             new("outfits", Loc.T("Outfits"), Loc.T("What they can wear"), Outfits, Select),
-            new("rules", Loc.T("Rules"), Loc.T("Who wears what"), new RulesViewModel(this), Select),
-            new("builds", Loc.T("Builds"), Loc.T("Saved sets of rules"), new BuildsViewModel(this), Select),
-            new("settings", Loc.T("Settings"), Loc.T("Language, text size and game setup"), new SettingsViewModel(this), Select),
+            new("rules", Loc.T("Rules"), Loc.T("Who wears what"), Rules = new RulesViewModel(this, Workspace), Select),
+            new("builds", Loc.T("Builds"), Loc.T("Saved sets of rules"), BuildsPage = new BuildsViewModel(this, Workspace, Dialog), Select),
+            new("settings", Loc.T("Settings"), Loc.T("Language, text size and game setup"), new SettingsViewModel(this, Workspace), Select),
         ];
         IsOnboarding = showOnboarding;
         NavItems[0].IsSelected = true;
@@ -56,6 +61,49 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
         Host.PropertyChanged += (_, e) => OnHostChanged(e.PropertyName);
         Host.Opened += (_, _) => UpdateFromSession();
         Host.CategoriesChanged += (_, _) => UpdateFromSession();
+        Workspace.Changed += (_, _) => UpdateBuilds();
+        Dialog.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppDialogService.IsOpen)) OnPropertyChanged(nameof(IsShellEnabled)); };
+        UpdateBuilds();
+    }
+
+    public BuildWorkspace Workspace { get; }
+    public RulesViewModel Rules { get; }
+    public BuildsViewModel BuildsPage { get; }
+    /// <summary>The open rule wizard (or whole-build Check &amp; save), if any.</summary>
+    public RuleEditorViewModel? Editor => CurrentPage as RuleEditorViewModel;
+    /// <summary>The repatch dialog (PLAN §10.9) while it is open.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsRepatchOpen), nameof(IsShellEnabled))] public partial RepatchViewModel? Repatch { get; private set; }
+    public bool IsRepatchOpen => Repatch is not null;
+    public bool IsShellEnabled => !Dialog.IsOpen && Repatch is null;
+    /// <summary>The shell's "Check &amp; save" hides while the editor shows its own Save button (one primary per page).</summary>
+    public bool IsCheckAndSaveVisible => CurrentPage is not RuleEditorViewModel;
+
+    partial void OnCurrentPageChanged(PageViewModel? value) { OnPropertyChanged(nameof(IsCheckAndSaveVisible)); OnPropertyChanged(nameof(Editor)); }
+
+    private bool updatingBuilds;
+
+    /// <summary>Header switcher and sidebar summary from the builds.</summary>
+    private void UpdateBuilds()
+    {
+        updatingBuilds = true;
+        try
+        {
+            Builds = Workspace.Builds.Select(b => b.Name).ToList();
+            SelectedBuild = Workspace.Active.Name;
+        }
+        finally { updatingBuilds = false; }
+        var (rules, people) = Workspace.Summary();
+        SummaryTitle = Loc.F($"{rules} rules · {people} people");
+        if (rules > 0) SummaryText = Loc.F($"{people} people get new clothes in \"{Workspace.Active.Name}\".");
+        else if (Host.Session.IsOpen) UpdateSessionSummaryText();
+        else SummaryText = Loc.T("No one gets new clothes yet.");
+    }
+
+    partial void OnSelectedBuildChanged(string value)
+    {
+        if (updatingBuilds || value is null) return;
+        var index = Builds.ToList().IndexOf(value);
+        if (index >= 0 && index < Workspace.Builds.Count) Workspace.Switch(Workspace.Builds[index]);
     }
 
     public SessionHost Host { get; }
@@ -90,13 +138,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
         if (!session.IsOpen) return;
         SetupLabel = session.SetupLabel;
         var people = session.Npcs.Count.ToString("N0", Loc.Culture);
-        SummaryTitle = Loc.F($"{people} people · {session.OutfitMods.Count} outfit mods");
-        var dressed = session.Npcs.Count(n => n.Dress.IsDressedByRule);
-        SummaryText = dressed == 0 ? Loc.T("No rules yet. Nothing in your game changes.")
-            : Loc.F($"No rules of yours yet. Your mods already dress {dressed} people.");
+        UpdateBuilds();
         StatusText = session.Skipped.Count > 0
             ? Loc.F($"Ready. {people} people and {session.Outfits.Count} outfits found. {session.Skipped.Count} mods could not be read and were skipped.")
             : Loc.F($"Ready. {people} people and {session.Outfits.Count} outfits found. Nothing in your game or mods was changed.");
+    }
+
+    private void UpdateSessionSummaryText()
+    {
+        var session = Host.Session;
+        var dressed = session.Npcs.Count(n => n.Dress.IsDressedByRule);
+        SummaryText = dressed == 0 ? Loc.F($"No rules yet. {session.Npcs.Count} people and {session.OutfitMods.Count} outfit mods found; nothing in your game changes.")
+            : Loc.F($"No rules of yours yet. Your mods already dress {dressed} people.");
     }
 
     /// <summary>Opens the setup saved by an earlier run (no onboarding); progress goes to the status bar.</summary>
@@ -114,19 +167,62 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
     /// <summary>Window activated: notice mods that changed while the app was in the background.</summary>
     public void CheckForChanges() => Host.CheckForChanges();
 
+    /// <summary>"Give these people an outfit…" / "Give this outfit to people…": the wizard, pre-filled.</summary>
     private Task AssignAsync(AssignTargets targets)
     {
-        var count = targets.OutfitIds.Count > 0 ? Loc.F($"{targets.OutfitIds.Count} outfits") : Loc.F($"{targets.People.Count} people");
-        return Dialog.ShowAsync(DialogRequest.Info(Loc.T("The rule wizard comes next"),
-            Loc.F($"You picked {count}. Making a rule from them arrives in a later step of this preview.")));
+        var editor = OpenEditor(null);
+        if (editor is null) return Task.CompletedTask;
+        if (targets.CategoryIds.Count > 0) editor.ChooseGroups(targets.CategoryIds);
+        else foreach (var key in targets.People.Take(200)) editor.AddPerson(key);
+        var outfits = targets.OutfitIds.Select(id => Host.Session.FindOutfit(id)).Where(o => o is { Kind: OutfitKind.Outfit })
+            .Select(o => FormRefData.Parse(o!.Id, o.EditorId, o.Name)).OfType<FormRefData>().ToList();
+        if (outfits.Count == 1) editor.SetAlways(outfits[0]);
+        else if (outfits.Count is > 1 and <= 6) foreach (var outfit in outfits) editor.AddSometimes(outfit);
+        if (editor.HasMatches) editor.GoTo(outfits.Count > 0 ? RuleEditorViewModel.CheckStep : RuleEditorViewModel.AlwaysStep);
+        return Task.CompletedTask;
     }
+
+    /// <summary>Opens the wizard on a draft of the active build: a new rule (null) or an existing one by id.</summary>
+    public RuleEditorViewModel? OpenEditor(string? ruleId)
+    {
+        var draft = BuildWorkspace.Copy(Workspace.Active);
+        Assignment rule;
+        var isNew = ruleId is null;
+        if (ruleId is null)
+        {
+            rule = new Assignment { Order = draft.Assignments.Count == 0 ? 0 : draft.Assignments.Max(a => a.Order) + 1 };
+            draft.Assignments.Add(rule);
+        }
+        else rule = draft.Assignments.FirstOrDefault(a => a.Id == ruleId) ?? throw new KeyNotFoundException(ruleId);
+        var editor = new RuleEditorViewModel(Workspace, Dialog, this, draft, rule, isNew);
+        ShowPage(editor);
+        return editor;
+    }
+
+    public void EditRule(string ruleId) => OpenEditor(ruleId);
+
+    public Task CheckAndSaveAsync() => CheckAndSave();
+
+    public Task<HandEditChoice?> AskRepatchAsync(GenerationPlan plan)
+    {
+        var dialog = new RepatchViewModel(plan);
+        Repatch = dialog;
+        return Finish(dialog);
+        async Task<HandEditChoice?> Finish(RepatchViewModel open)
+        {
+            try { return await open.Result; }
+            finally { if (Repatch == open) Repatch = null; }
+        }
+    }
+
+    public void CloseEditor(string page) => Navigate(page);
 
     public void ChangeSetup() => ShowOnboarding();
 
     public AppDialogService Dialog { get; }
     public OnboardingViewModel Onboarding { get; }
     public ObservableCollection<NavItemViewModel> NavItems { get; }
-    public IReadOnlyList<string> Builds { get; } = [Loc.T("My Build")];
+    [ObservableProperty] public partial IReadOnlyList<string> Builds { get; private set; } = [];
 
     [ObservableProperty] public partial NavItemViewModel? SelectedNav { get; private set; }
     [ObservableProperty] public partial PageViewModel? CurrentPage { get; private set; }
@@ -162,6 +258,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
     /// <summary>Esc outside a dialog: let the page close a sub-state, else return to the previous page.</summary>
     public bool GoBack()
     {
+        if (Repatch is not null) { Repatch.Cancel(); return true; }
         if (IsOnboarding) return Onboarding.GoBack();
         if (CurrentPage?.GoBack() == true) return true;
         if (!history.TryPop(out var previous)) return false;
@@ -196,20 +293,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
         await Host.RescanAsync();
     }
 
+    /// <summary>The single primary action: Check &amp; save for the active build (or make the first rule).</summary>
     [RelayCommand] private async Task CheckAndSave()
     {
-        var answer = await Dialog.ShowAsync(new DialogRequest(Loc.T("Nothing to save yet"),
-            Loc.T("Make a rule first. Then Check & save looks for problems and writes your distribution file."),
-            [new DialogButton(Loc.T("Close"), "close", IsCancel: true), new DialogButton(Loc.T("Make my first rule"), "rule", IsPrimary: true)],
-            NoticeSeverity.Fyi));
-        if (answer == "rule") await NewRuleAsync();
+        if (Workspace.Active.Assignments.Count == 0)
+        {
+            var answer = await Dialog.ShowAsync(new DialogRequest(Loc.T("Nothing to save yet"),
+                Loc.T("Make a rule first. Then Check & save looks for problems and writes your distribution file."),
+                [new DialogButton(Loc.T("Close"), "close", IsCancel: true), new DialogButton(Loc.T("Make my first rule"), "rule", IsPrimary: true)],
+                NoticeSeverity.Fyi));
+            if (answer == "rule") await NewRuleAsync();
+            return;
+        }
+        ShowPage(new RuleEditorViewModel(Workspace, Dialog, this, BuildWorkspace.Copy(Workspace.Active), null, false));
     }
 
-    public Task NewRuleAsync()
-    {
-        Navigate("rules");
-        return Dialog.ShowAsync(DialogRequest.Info(Loc.T("Coming soon"), Loc.T("The rule wizard arrives in a later step of this preview.")));
-    }
+    public Task NewRuleAsync() { OpenEditor(null); return Task.CompletedTask; }
 
-    public Task NewBuildAsync() => Dialog.ShowAsync(DialogRequest.Info(Loc.T("Coming soon"), Loc.T("Builds arrive in a later step of this preview.")));
+    public Task NewBuildAsync() { Navigate("builds"); BuildsPage.StartNewCommand.Execute(null); return Task.CompletedTask; }
 }

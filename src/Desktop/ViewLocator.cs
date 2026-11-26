@@ -14,6 +14,7 @@ public sealed class ViewLocator : IDataTemplate
         PeopleViewModel => new PeopleView(),
         OutfitsViewModel => new OutfitsView(),
         RulesViewModel => new RulesView(),
+        WearableDistributor.Desktop.Rules.RuleEditorViewModel => new RuleEditorView(),
         BuildsViewModel => new BuildsView(),
         SettingsViewModel => new SettingsView(),
         OnboardingViewModel => new OnboardingView(),

@@ -19,6 +19,14 @@
                   AutomationProperties.Name="{l:Tr 'Change game setup'}" />
         </StackPanel>
       </c:Card>
+      <c:Card Header="{l:Tr 'Your SPID version'}" IsVisible="{Binding HasWorkspace}">
+        <StackPanel Spacing="{DynamicResource SpaceS}">
+          <TextBlock Classes="caption" Text="{Binding SpidIntro}" />
+          <ComboBox ItemsSource="{Binding SpidVersions}" SelectedItem="{Binding SelectedSpidVersion}" MinWidth="260"
+                    AutomationProperties.Name="{l:Tr 'Your SPID version'}" Name="SpidVersionBox" />
+          <TextBlock Classes="caption" Text="{Binding SpidHelp}" />
+        </StackPanel>
+      </c:Card>
       <c:Card Header="{l:Tr 'Text size'}">
         <StackPanel Spacing="{DynamicResource SpaceS}">
           <TextBlock Classes="caption" Text="{l:Tr 'Makes every text in the app bigger or smaller.'}" />
@@ -39,6 +47,8 @@
               <DataTemplate x:DataType="w:LanguageOption"><TextBlock Text="{Binding Name}" /></DataTemplate>
             </ComboBox.ItemTemplate>
           </ComboBox>
+          <TextBlock Classes="caption" Text="{Binding LanguageSavedText}" Foreground="{DynamicResource AccentBrush}"
+                     IsVisible="{Binding LanguageSavedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
       </c:Card>
     </StackPanel>

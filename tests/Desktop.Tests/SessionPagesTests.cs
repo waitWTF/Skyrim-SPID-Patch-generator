@@ -70,7 +70,8 @@ public sealed class SessionPagesTests
 
         Assert.False(vm.IsOnboarding);
         Assert.Equal("Demo game · no Skyrim needed", vm.SetupLabel);
-        Assert.Matches(@"^\d+ people · 3 outfit mods$", vm.SummaryTitle);
+        Assert.Equal("0 rules · 0 people", vm.SummaryTitle);
+        Assert.StartsWith("No rules of yours yet.", vm.SummaryText);
         var bandits = vm.People.Groups.Roots.Single(r => r.Id == "bandits");
         Assert.Equal("Bandits", bandits.Name);
         Assert.True(bandits.Count > 0);

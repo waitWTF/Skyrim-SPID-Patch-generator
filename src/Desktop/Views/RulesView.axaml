@@ -6,10 +6,84 @@
              x:Class="WearableDistributor.Desktop.Views.RulesView"
              x:DataType="vm:RulesViewModel">
   <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource GapBelowL}">
-      <TextBlock Classes="page-title" Text="{Binding Title}" />
-      <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
-    </StackPanel>
-    <c:EmptyState Title="{Binding EmptyTitle}" Text="{Binding EmptyText}" ActionText="{Binding EmptyAction}" Command="{Binding NewRuleCommand}" />
+    <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource GapBelowM}">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource SpaceS}" VerticalAlignment="Top">
+        <Button Classes="quiet" Content="{l:Tr '↶ Undo'}" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="{Binding UndoTip}"
+                AutomationProperties.Name="{Binding UndoTip}" />
+        <Button Classes="quiet" Content="{l:Tr '↷ Redo'}" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" ToolTip.Tip="{Binding RedoTip}"
+                AutomationProperties.Name="{Binding RedoTip}" />
+        <Button Content="{l:Tr '+ New rule'}" Command="{Binding NewRuleCommand}" IsVisible="{Binding HasRules}" AutomationProperties.Name="{l:Tr 'New rule'}" />
+      </StackPanel>
+      <StackPanel>
+        <TextBlock Classes="page-title" Text="{Binding Heading}" />
+        <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Undo toast -->
+    <Border DockPanel.Dock="Bottom" Classes="raised" IsVisible="{Binding HasToast}" HorizontalAlignment="Left" Padding="12,6" Margin="0,8,0,0" Name="Toast">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceM}">
+        <TextBlock Text="{Binding ToastText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="link" Content="{l:Tr 'Undo'}" Command="{Binding UndoToastCommand}" AutomationProperties.Name="{l:Tr 'Undo'}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Optimizer suggestions: "ℹ 1 suggestion [Show] [Fix]" -->
+    <Border DockPanel.Dock="Bottom" Classes="raised" IsVisible="{Binding HasSuggestions}" Margin="0,8,0,0">
+      <StackPanel Spacing="{DynamicResource SpaceS}">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceM}">
+          <TextBlock Text="{Binding SuggestionText}" FontWeight="SemiBold" Foreground="{DynamicResource InfoBrush}" VerticalAlignment="Center" />
+          <Button Classes="quiet" Content="{l:Tr 'Show'}" Command="{Binding ToggleSuggestionsCommand}" AutomationProperties.Name="{l:Tr 'Show suggestions'}" />
+          <Button Classes="quiet" Content="{l:Tr 'Fix'}" Command="{Binding FixSuggestionsCommand}" IsEnabled="{Binding CanFixSuggestions}"
+                  ToolTip.Tip="{Binding FixTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{l:Tr 'Fix suggestions'}" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Suggestions}" IsVisible="{Binding ShowSuggestions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Classes="caption" Text="{Binding}" Margin="0,0,0,4" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Panel>
+      <c:EmptyState IsVisible="{Binding HasNoRules}" Title="{Binding EmptyTitle}" Text="{Binding EmptyText}" ActionText="{Binding EmptyAction}" Command="{Binding NewRuleCommand}" />
+      <DockPanel IsVisible="{Binding HasRules}">
+        <TextBlock DockPanel.Dock="Top" Classes="caption" Text="{Binding WhoWinsText}" Margin="{DynamicResource GapBelowS}" />
+        <ListBox Name="RuleList" ItemsSource="{Binding Rows}" AutomationProperties.Name="{l:Tr 'Rules'}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:RuleRow">
+              <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,6" AutomationProperties.Name="{Binding AccessibleName}">
+                <Border Name="Handle" Grid.RowSpan="2" Width="22" Background="Transparent" Cursor="SizeNorthSouth" VerticalAlignment="Center"
+                        ToolTip.Tip="{l:Tr 'Drag to change the order. Keyboard: Alt+↑ / Alt+↓'}" PointerPressed="OnHandlePressed" Tag="{Binding}">
+                  <TextBlock Text="⠿" Classes="muted" HorizontalAlignment="Center" FontWeight="Bold" />
+                </Border>
+                <TextBlock Grid.Column="1" Grid.RowSpan="2" Classes="caption" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="2,0,8,0" />
+                <CheckBox Grid.Column="2" Grid.RowSpan="2" IsChecked="{Binding IsEnabled}" VerticalAlignment="Center"
+                          AutomationProperties.Name="{Binding ToggleText}" ToolTip.Tip="{l:Tr 'On or off'}" />
+                <StackPanel Grid.Column="3" Spacing="2" Margin="4,0,12,0">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding OffText}" Classes="muted" IsVisible="{Binding IsOff}" />
+                  </StackPanel>
+                  <TextBlock Classes="caption" TextWrapping="Wrap">
+                    <Run Text="{Binding PeopleText}" /><Run Text="  ·  " /><Run Text="{Binding WhatText}" />
+                  </TextBlock>
+                </StackPanel>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                  <Button Classes="quiet" Content="{l:Tr 'Edit'}" Command="{Binding EditCommand}" AutomationProperties.Name="{l:Tr 'Edit rule'}" />
+                  <Button Classes="quiet" Content="{l:Tr 'Duplicate'}" Command="{Binding DuplicateCommand}" AutomationProperties.Name="{l:Tr 'Duplicate rule'}" />
+                  <Button Classes="quiet" Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding ToggleText}" />
+                  <Button Classes="quiet" Content="{l:Tr 'Delete'}" Command="{Binding DeleteCommand}" AutomationProperties.Name="{l:Tr 'Delete rule'}" />
+                </StackPanel>
+                <TextBlock Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="2" Classes="caption" Text="{Binding WinsText}" IsVisible="{Binding HasWins}"
+                           Foreground="{DynamicResource InfoBrush}" TextWrapping="Wrap" Margin="4,2,0,0" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Panel>
   </DockPanel>
 </UserControl>

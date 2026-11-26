@@ -6,10 +6,80 @@
              x:Class="WearableDistributor.Desktop.Views.BuildsView"
              x:DataType="vm:BuildsViewModel">
   <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource GapBelowL}">
-      <TextBlock Classes="page-title" Text="{Binding Title}" />
-      <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
+    <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource GapBelowM}">
+      <Button DockPanel.Dock="Right" Content="{l:Tr '+ New build'}" Command="{Binding StartNewCommand}" VerticalAlignment="Top"
+              AutomationProperties.Name="{l:Tr 'New build'}" />
+      <StackPanel>
+        <TextBlock Classes="page-title" Text="{Binding Title}" />
+        <TextBlock Classes="muted" Text="{Binding Helper}" Margin="0,4,0,0" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- New / rename: one inline name box -->
+    <Border DockPanel.Dock="Top" Classes="raised" IsVisible="{Binding IsNaming}" Margin="{DynamicResource GapBelowM}">
+      <StackPanel Spacing="{DynamicResource SpaceS}">
+        <TextBlock Text="{Binding NamingTitle}" FontWeight="SemiBold" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceS}">
+          <TextBox Name="NameBox" Text="{Binding NameText}" Width="320" AutomationProperties.Name="{Binding NamingTitle}" />
+          <Button Classes="primary" Content="{l:Tr 'Save name'}" Command="{Binding ConfirmNameCommand}" AutomationProperties.Name="{l:Tr 'Save name'}" />
+          <Button Content="{l:Tr 'Cancel'}" Command="{Binding CancelNameCommand}" AutomationProperties.Name="{l:Tr 'Cancel'}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource SpaceM}" Margin="0,12,0,0">
+      <WrapPanel>
+        <Button Content="{l:Tr 'Switch'}" Command="{Binding SwitchCommand}" IsEnabled="{Binding HasSelection}" Margin="0,0,6,6"
+                AutomationProperties.Name="{l:Tr 'Use this build'}" ToolTip.Tip="{l:Tr 'Use this build: its rules show on the Rules page.'}" />
+        <Button Content="{l:Tr 'Duplicate'}" Command="{Binding DuplicateCommand}" IsEnabled="{Binding HasSelection}" Margin="0,0,6,6" AutomationProperties.Name="{l:Tr 'Duplicate build'}" />
+        <Button Content="{l:Tr 'Rename'}" Command="{Binding StartRenameCommand}" IsEnabled="{Binding HasSelection}" Margin="0,0,6,6" AutomationProperties.Name="{l:Tr 'Rename build'}" />
+        <Button Content="{l:Tr 'Export…'}" Command="{Binding ExportCommand}" IsEnabled="{Binding HasSelection}" Margin="0,0,6,6" AutomationProperties.Name="{l:Tr 'Export build to a file'}" />
+        <Button Content="{l:Tr 'Import…'}" Command="{Binding ImportCommand}" Margin="0,0,6,6" AutomationProperties.Name="{l:Tr 'Import a build from a file'}" />
+        <Button Content="{l:Tr 'Delete'}" Command="{Binding DeleteCommand}" IsEnabled="{Binding HasSelection}" Margin="0,0,6,6" AutomationProperties.Name="{l:Tr 'Delete build'}" />
+      </WrapPanel>
+      <c:Card Header="{l:Tr 'This build'}" IsVisible="{Binding HasSelection}">
+        <StackPanel Spacing="{DynamicResource SpaceM}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Classes="muted" Text="{l:Tr 'Folder:'}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Grid.Column="1" Text="{Binding Selected.FolderText, FallbackValue=''}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <Button Grid.Column="2" Content="{l:Tr 'Change folder…'}" Command="{Binding ChangeFolderCommand}" AutomationProperties.Name="{l:Tr 'Change the folder this build saves to'}" />
+          </Grid>
+          <WrapPanel>
+            <TextBlock Classes="muted" Text="{l:Tr 'Mod Organizer 2 profile:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
+            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="180" IsVisible="{Binding HasProfiles}"
+                      AutomationProperties.Name="{l:Tr 'Mod Organizer 2 profile for this build'}" Margin="0,0,0,4" />
+            <TextBlock Classes="caption" Text="{Binding NoProfilesText}" IsVisible="{Binding !HasProfiles}" VerticalAlignment="Center" />
+          </WrapPanel>
+          <WrapPanel IsVisible="{Binding HasSeveralBuilds}">
+            <TextBlock Text="{l:Tr 'When two builds dress the same people:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
+            <ComboBox ItemsSource="{Binding WinnerChoices}" SelectedItem="{Binding Winner}" MinWidth="180" Margin="0,0,8,4"
+                      AutomationProperties.Name="{l:Tr 'Which build wins'}" />
+            <TextBlock Text="{l:Tr 'wins.'}" VerticalAlignment="Center" Margin="0,0,0,4" />
+          </WrapPanel>
+        </StackPanel>
+      </c:Card>
     </StackPanel>
-    <c:EmptyState Title="{Binding EmptyTitle}" Text="{Binding EmptyText}" ActionText="{Binding EmptyAction}" Command="{Binding NewBuildCommand}" />
+
+    <ListBox Name="BuildList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{l:Tr 'Builds'}" Background="Transparent">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:BuildRow">
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Margin="0,6" AutomationProperties.Name="{Binding AccessibleName}">
+            <TextBlock Grid.RowSpan="2" Text="{Binding Marker}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+              <TextBlock Classes="caption" Text="{Binding ActiveText}" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextTrimming="CharacterEllipsis">
+              <Run Text="{Binding FolderText}" /><Run Text="  ·  " /><Run Text="{Binding ProfileText}" /><Run Text="  ·  " /><Run Text="{Binding DetailText}" />
+            </TextBlock>
+            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding NeedsUpdate}" Margin="0,4,0,0">
+              <TextBlock Classes="caption" Text="{Binding UpdateText}" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
+              <Button Classes="quiet" Content="{l:Tr 'Update'}" Command="{Binding $parent[UserControl].((vm:BuildsViewModel)DataContext).UpdateCommand}"
+                      CommandParameter="{Binding}" AutomationProperties.Name="{l:Tr 'Update this build'}" />
+            </StackPanel>
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
   </DockPanel>
 </UserControl>
