@@ -61,7 +61,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
         Host.PropertyChanged += (_, e) => OnHostChanged(e.PropertyName);
         Host.Opened += (_, _) => UpdateFromSession();
         Host.CategoriesChanged += (_, _) => UpdateFromSession();
-        Workspace.Changed += (_, _) => UpdateBuilds();
+        Workspace.Changed += (_, _) => { UpdateBuilds(); _ = SimulateAsync(); };
         Dialog.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppDialogService.IsOpen)) OnPropertyChanged(nameof(IsShellEnabled)); };
         UpdateBuilds();
     }
@@ -81,6 +81,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
     partial void OnCurrentPageChanged(PageViewModel? value) { OnPropertyChanged(nameof(IsCheckAndSaveVisible)); OnPropertyChanged(nameof(Editor)); }
 
     private bool updatingBuilds;
+    private int simulationVersion;
+
+    /// <summary>People shows "will most likely wear X" with the active build's rules, saved or not.</summary>
+    public async Task SimulateAsync()
+    {
+        var version = ++simulationVersion;
+        if (!Host.Session.IsOpen) return;
+        var build = BuildWorkspace.Copy(Workspace.Active);
+        if (build.ActiveAssignments.All(a => a.Legacy is not null && build.IsLegacy)) { People.SetSimulation(null); return; }
+        try
+        {
+            if (await Workspace.EnvironmentAsync(build) is null || version != simulationVersion) return;
+            var session = Host.Session;
+            var simulation = await Task.Run(() => session.Simulate(build));
+            if (version == simulationVersion) People.SetSimulation(simulation);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
+        {
+            if (version == simulationVersion) People.SetSimulation(null);
+        }
+    }
 
     /// <summary>Header switcher and sidebar summary from the builds.</summary>
     private void UpdateBuilds()

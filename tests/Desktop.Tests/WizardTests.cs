@@ -118,6 +118,11 @@ public sealed class WizardTests
         Assert.Single(Directory.GetFiles(output, "*.manifest.json"));
         Assert.Contains("Demo Ranger Huntress Outfit", File.ReadAllText(DistrFiles(output)[0]));
 
+        // People shows what the build's rules do ("will most likely wear"), counting them as "dressed by a rule".
+        await vm.SimulateAsync(); Pump();
+        var farmer = vm.Host.Session.Npcs.First(n => n.Record.CategoryId == "townsfolk.farmers" && n.Record.Sex == NpcSex.Female && !n.Record.IsUnique);
+        Assert.Contains(vm.People.DressOf(farmer).Rules, r => r.Applies && r.ProvidingMod == vm.Workspace.Active.Name);
+
         vm.Navigate("rules"); Pump();
         var row = Assert.Single(vm.Rules.Rows);
         Assert.Contains("Farmers & Hunters", row.Name);
