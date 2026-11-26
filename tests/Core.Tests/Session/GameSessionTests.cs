@@ -13,6 +13,7 @@ public sealed class GameSessionTests
     /// <summary>One demo session shared by the read-only tests (the demo takes a few seconds to generate and read).</summary>
     private static readonly Lazy<(GameSession Session, SessionOpenResult Result, List<SessionProgress> Progress, string Root)> Shared = new(() =>
     {
+        Loc.Initialize("en"); // names below are asserted in English; other tests may leave another language active
         var root = TestEnvironment.NewFolder("shared-session");
         var session = new GameSession(Options(root));
         var progress = new List<SessionProgress>();
@@ -52,6 +53,7 @@ public sealed class GameSessionTests
     public void Categories_have_counts_and_uncategorized_folders_per_mod()
     {
         var session = Shared.Value.Session;
+        Loc.Initialize("en");
         var bandits = session.Categories.Single(c => c.Id == "bandits");
         Assert.Equal("Bandits", bandits.Name);
         Assert.True(bandits.Count > 0);
