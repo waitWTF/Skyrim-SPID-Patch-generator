@@ -29,10 +29,10 @@ public sealed class BuildGeneratorTests
     public void FilesAreNamedByPriorityAndSlugAndThePluginOnlyAppearsWhenRecordsAreNeeded()
     {
         var plain = BuildGenerator.Plan(DemoBuildFixture.NewBuild(), Env);
-        Assert.Equal(["SSPG_10_DemoBuild.manifest.json", "SSPG_10_DemoBuild_DISTR.ini"], plain.Files.Select(f => f.RelativePath).Order(StringComparer.Ordinal));
+        Assert.Equal(["!SSPG_10_DemoBuild.manifest.json", "!SSPG_10_DemoBuild_DISTR.ini"], plain.Files.Select(f => f.RelativePath).Order(StringComparer.Ordinal));
 
         var pools = BuildGenerator.Plan(PoolBuild(), Env);
-        var plugin = pools.Files.Single(f => f.RelativePath == "SSPG_10_DemoBuild.esp");
+        var plugin = pools.Files.Single(f => f.RelativePath == "!SSPG_10_DemoBuild.esp");
         var path = Path.Combine(pools.StagingFolder, plugin.RelativePath);
         using var mod = SkyrimMod.CreateFromBinaryOverlay(new Noggog.FilePath(path), SkyrimRelease.SkyrimSE);
         Assert.True(mod.ModHeader.Flags.HasFlag(SkyrimModHeader.HeaderFlag.Small));
@@ -44,7 +44,7 @@ public sealed class BuildGeneratorTests
         Assert.Contains(plugin.RecordSummary, r => r.StartsWith("+ Outfit ", StringComparison.Ordinal));
         var ini = Encoding.UTF8.GetString(pools.Files.Single(f => f.IsIni).Content!);
         var pool = mod.Outfits.Single(o => o.EditorID!.EndsWith("_Pick", StringComparison.Ordinal));
-        Assert.Contains($"Outfit = 0x{pool.FormKey.ID:X}~SSPG_10_DemoBuild.esp|", ini);
+        Assert.Contains($"Outfit = 0x{pool.FormKey.ID:X}~!SSPG_10_DemoBuild.esp|", ini);
     }
 
     [Fact]
@@ -65,8 +65,8 @@ public sealed class BuildGeneratorTests
         twin.Assignments.Clear(); twin.Assignments.AddRange(build.Assignments);
         BuildGenerator.Apply(BuildGenerator.Plan(twin, Env));
         var other = Hashes(twin.OutputFolder);
-        Assert.Equal(before["SSPG_10_DemoBuild_DISTR.ini"], other["SSPG_10_DemoBuild_DISTR.ini"]);
-        Assert.Equal(before["SSPG_10_DemoBuild.esp"], other["SSPG_10_DemoBuild.esp"]);
+        Assert.Equal(before["!SSPG_10_DemoBuild_DISTR.ini"], other["!SSPG_10_DemoBuild_DISTR.ini"]);
+        Assert.Equal(before["!SSPG_10_DemoBuild.esp"], other["!SSPG_10_DemoBuild.esp"]);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class BuildGeneratorTests
         Assert.Equal(2, backups.Count);
         var latest = backups[^1];
         var snapshot = File.ReadAllText(Path.Combine(latest, "backup.json"));
-        Assert.Contains("SSPG_10_DemoBuild_DISTR.ini", snapshot);
+        Assert.Contains("!SSPG_10_DemoBuild_DISTR.ini", snapshot);
         Assert.Contains(Directory.GetFiles(latest, "*.bin"), f => File.ReadAllBytes(f).AsSpan().SequenceEqual(original));
         Assert.NotEqual(original, File.ReadAllBytes(iniPath));
 

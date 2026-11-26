@@ -10,7 +10,11 @@ public sealed class SessionSettings
 {
     public const int CurrentSchema = 1;
     public const string FileName = "session.json";
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    /// <summary>Enums are written as names; numbers (older files) are still accepted on read.</summary>
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues: true) },
+    };
 
     public int SchemaVersion { get; set; } = CurrentSchema;
     /// <summary>True once the user finished onboarding (opened a setup or the demo).</summary>

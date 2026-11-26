@@ -41,6 +41,8 @@ public sealed class GameSession
     private Dictionary<string, OutfitEntry> outfitsByIdentity = new(StringComparer.OrdinalIgnoreCase);
     private IRaceLookup? races;
     private IMeshStatusSource? meshes;
+    private BuildState? opened;
+    private WearableDistributor.Assignments.BuildEnvironment? environment;
 
     public GameSession(GameSessionOptions? options = null)
     {
@@ -179,6 +181,48 @@ public sealed class GameSession
         return SafetyValidator.Check(outfit.Chain, targets, new SafetyContext(races) { Meshes = meshes, AssignmentId = assignmentId, Ignored = ignored });
     }
 
+    // ------------------------------------------------------------------ builds bridge
+
+    /// <summary>
+    /// The open setup as a <see cref="WearableDistributor.Assignments.BuildEnvironment"/> for compiling, checking and saving builds,
+    /// without scanning again: the session's NPC database (with the user's category corrections), every mod's
+    /// <c>_DISTR.ini</c> and their mods, and the plugins opened read-only. Cached until the setup is opened again.
+    /// </summary>
+    public WearableDistributor.Assignments.BuildEnvironment BuildEnvironment()
+    {
+        if (opened is null || Database is null) throw new InvalidOperationException("No setup is open.");
+        if (environment is not null) return environment;
+        var state = opened;
+        var plugins = WearableDistributor.Assignments.BuildEnvironment.LoadPlugins(state.LoadOrder,
+            plugin => state.View.Resolve(plugin)?.AbsolutePath ?? FileSystem.Current.ResolveCaseInsensitive(state.View.GameDataPath, plugin));
+        return environment = new WearableDistributor.Assignments.BuildEnvironment(Database)
+        {
+            LoadOrder = plugins, OtherDistrFiles = state.Files, DistrProviders = new Dictionary<string, string>(state.Providers, StringComparer.OrdinalIgnoreCase),
+            LoadOrderFingerprint = state.Fingerprint, Meshes = state.Meshes, PapyrusRoot = WearableDistributor.Builds.BuildEnvironmentLoader.FindPapyrusRoot(),
+        };
+    }
+
+    /// <summary>
+    /// Runs the simulator again with <paramref name="build"/>'s compiled lines in place of its saved file (unsaved rules
+    /// included), so the People page can show "will most likely wear X". The open session itself is not changed.
+    /// </summary>
+    public BuildSimulation Simulate(WearableDistributor.Builds.Build build)
+    {
+        if (opened is null) throw new InvalidOperationException("No setup is open.");
+        var state = opened;
+        var compiled = WearableDistributor.Assignments.AssignmentCompiler.Compile(build, BuildEnvironment());
+        var ini = WearableDistributor.Assignments.AssignmentCompiler.WriteIni(compiled).Text;
+        var name = build.Files.Ini;
+        var files = state.Files.Where(f => !WearableDistributor.Builds.BuildFileNames.IsOwnIni(build, f.Path)).Append(new SpidSourceFile(name, ini)).ToList();
+        var spidOptions = build.SpidTarget.ToOptions();
+        var simulation = new SpidSimulator(spidOptions, state.Resolver, state.CanWear).Simulate(files, state.Actors);
+        var providers = new Dictionary<string, string>(state.Providers, StringComparer.Ordinal) { [name] = build.Name };
+        var dress = new Dictionary<NpcKey, CurrentDress>(state.People.Count);
+        for (var i = 0; i < state.People.Count; i++)
+            dress[state.People[i].Key] = DressFrom(simulation.Actors[i], state.People[i], state.Resolver, providers, state.ByIdentity);
+        return new BuildSimulation(build, name, simulation, dress);
+    }
+
     // ------------------------------------------------------------------ build (background thread)
 
     private sealed class BuildState
@@ -196,6 +240,13 @@ public sealed class GameSession
         public required IFormResolver Resolver;
         public required IRaceLookup Races;
         public required IMeshStatusSource Meshes;
+        public required List<SpidSourceFile> Files;
+        public required List<NpcRecord> People;
+        public required List<SessionActor> Actors;
+        public required SpidCanWear CanWear;
+        public required Dictionary<string, string> Providers;
+        public required Dictionary<string, OutfitEntry> ByIdentity;
+        public required List<string> LoadOrder;
         public int ModCount;
         public bool FromCache;
     }
@@ -296,7 +347,8 @@ public sealed class GameSession
             {
                 Setup = candidate, Resolved = resolved, View = view, Fingerprint = fingerprint, Database = database, Corrections = userCorrections,
                 Npcs = sessionNpcs, Outfits = outfits, Skipped = payload.Skipped, Distr = distr, Simulation = simulation, Resolver = resolver,
-                Races = raceLookup, Meshes = meshIndex, ModCount = source.LoadOrder.Count, FromCache = fromCache
+                Races = raceLookup, Meshes = meshIndex, ModCount = source.LoadOrder.Count, FromCache = fromCache,
+                Files = files, People = people, Actors = actors, CanWear = CanWear, Providers = providers, ByIdentity = byIdentity, LoadOrder = source.LoadOrder.ToList()
             };
         }
         finally
@@ -310,6 +362,7 @@ public sealed class GameSession
         Setup = state.Setup; ResolvedSetup = state.Resolved; view = state.View; openFingerprint = state.Fingerprint;
         Database = state.Database; corrections = state.Corrections; Npcs = state.Npcs; Outfits = state.Outfits; Skipped = state.Skipped;
         DistributionFiles = state.Distr; Simulation = state.Simulation; Resolver = state.Resolver; races = state.Races; meshes = state.Meshes;
+        opened = state; environment = null;
         ModCount = state.ModCount;
         byKey = state.Npcs.ToDictionary(n => n.Key);
         outfitsByIdentity = state.Outfits.ToDictionary(o => o.Id, StringComparer.OrdinalIgnoreCase);

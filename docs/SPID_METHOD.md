@@ -142,12 +142,29 @@ Round trip: `SpidParser.ParseLine(SpidWriter.Write(e)).Entry == e`. This is test
 - Within a single file every version from 6.4 on is first-wins. The single-file group layout in §3 therefore works on all of them.
 - Only the order *between* files flips. `SpidOptions.For(version)` picks the order, and `CrossFileOrder` overrides it.
 
+### Cross-mod order: how our rules win over other mods
+
+Which mod dresses an NPC is decided by file names alone (§1). `Build.WinsOverOtherMods` (on by default for new builds) picks names that put the build's file where SPID checks it first:
+
+| SPID file order | Option on | Option off |
+|---|---|---|
+| A→Z (7.2+, first file wins) | `!SSPG_<prio>_<Slug>_DISTR.ini` | `SSPG_<prio>_<Slug>_DISTR.ini` |
+| Z→A (6.4 – 7.1, last file wins) | `~SSPG_<prio>_<Slug>_DISTR.ini` | `SSPG_<prio>_<Slug>_DISTR.ini` |
+
+- `!` is 0x21, below digits (0x30), `_` (0x5F) and both letter cases. So `!SSPG_…` sorts before `AAA_…`, `000_…`, `_…`, `#…`, `$…` and lowercase names, byte-wise or ignoring case. Only another name that starts with `!` (or a control character) can come earlier. `CrossModOrderTests` checks this with `SpidSimulator.OrderPaths`.
+- `~` is 0x7E, above every letter, so `~SSPG_…` is checked first when SPID reads files Z→A. The strategy follows `SpidTarget.ToOptions().CrossFileOrder`, so an explicit `CrossFileOrder` override wins over the version.
+- Between our own builds the priority digits still decide. Under A→Z the lower number is checked first; under Z→A the higher number is.
+- With the option off, any mod whose name sorts earlier wins first, and the build's "keep their own clothes" share is really "whatever later files give".
+- **Names freeze on the first save** (slug, priority, lead character). If the option or the SPID version changes after a save, the next save renames the files: the plan shows the old files as *Removed* and the new ones as *Added* (`GenerationPlan.RenamedFrom`). The old INI's own lines move into the new file, and the backup comes first, as always. If the build has a plugin, it is renamed too. The user turns on the new plugin, and outfits a save already locked in from the old plugin may be lost.
+- Builds saved before the option existed read it as *off*, so their names never change by themselves.
+- Demo: with the option on, the bandit archers get Scrap Plate 40 % and Patched Leathers 35 % from our lines, even next to the demo's `DemoBanditArmors_DISTR.ini`. The other 25 % fall through to that file's lines.
+
 ## 7. Caveats the app must show
 
 - **Race fall-through.** If the actor can't wear A, A's share passes to B. With A 40 / B 35, a Khajiit who can't wear A gets B 58.33 % and keeps the original 41.67 % (tested).
   - Fix: split the assignment by race coverage before compiling (PLAN §7).
 - **Other mods' lines.**
-  - Any earlier-sorting `_DISTR` file whose line fits the actor wins first.
+  - Any earlier-sorting `_DISTR` file whose line fits the actor wins first, unless the build wins over other mods (§6).
   - "Keep original 25 %" really means "falls through to later files".
   - The optimizer reports such overlaps.
 - **No default outfit.** Such NPCs never get a SPID outfit (01 §2.3).
