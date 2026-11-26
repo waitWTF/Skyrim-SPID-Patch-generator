@@ -175,7 +175,7 @@ public sealed partial class RulesViewModel : PageViewModel
             var report = await Task.Run(() => AssignmentCompiler.CheckBuild(build, environment));
             if (version != suggestionVersion) return;
             var optimizer = report.Items.Where(i => (i.Optimizer is not null || i.Overlap is not null) && i.Group != CheckGroup.Ignored).DistinctBy(i => i.Message).ToList();
-            Suggestions = optimizer.Select(i => new NoticeItem(Controls.NoticeSeverity.Fyi, i.Message, [],
+            Suggestions = optimizer.Select(i => new NoticeItem(Controls.NoticeSeverity.Fyi, RuleEditorViewModel.PlainMessage(i, workspace.Builds), [],
                 i.Choices.Select(c => new Controls.NoticeAction(c.PlainLabel, ChooseCommand, c)).ToList())).ToList();
             firstChoices = optimizer.Where(i => i.Choices.Count > 0).Select(i => i.Choices[0]).ToList();
             CanFixSuggestions = firstChoices.Count > 0;

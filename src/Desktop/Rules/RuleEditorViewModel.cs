@@ -702,8 +702,10 @@ public sealed partial class RuleEditorViewModel : PageViewModel
         if (item.Safety is not null && item.Group is CheckGroup.ShouldFix or CheckGroup.FYI) actions.Add(new NoticeAction(Loc.T("Ignore"), IgnoreCommand, item));
         if (item.Group == CheckGroup.Ignored && item.Safety is not null) actions.Add(new NoticeAction(Loc.T("Stop ignoring"), UnignoreCommand, item));
         if (item.Safety is not null) actions.Add(new NoticeAction(Loc.T("Why?"), WhyCommand, item));
-        var title = IsBuildCheck && item.AssignmentName.Length > 0 ? Loc.F($"{item.AssignmentName}: {item.Message}") : item.Message;
-        var details = item.Safety is { } s ? $"{s.Rule} · {s.Id}\n{s.TechnicalDetail}" : item.Optimizer is { } o ? string.Join("\n", o.Lines.Select(l => l.SourceFile + ": " + l.RawText)) : null;
+        var message = PlainMessage(item, workspace.Builds.Append(Draft));
+        var title = IsBuildCheck && item.AssignmentName.Length > 0 ? Loc.F($"{item.AssignmentName}: {message}") : message;
+        var details = item.Safety is { } s ? $"{s.Rule} · {s.Id}\n{s.TechnicalDetail}"
+            : item.Optimizer is { } o ? item.Message + "\n" + string.Join("\n", o.Lines.Select(l => l.SourceFile + ": " + l.RawText)) : null;
         var severity = item.Group switch { CheckGroup.Blocking => NoticeSeverity.Blocking, CheckGroup.ShouldFix => NoticeSeverity.ShouldFix, _ => NoticeSeverity.Fyi };
         return new NoticeItem(severity, title, [], actions, details);
     }
@@ -725,6 +727,25 @@ public sealed partial class RuleEditorViewModel : PageViewModel
         if (rule == Rule) ReloadWhoFromRule();
         Invalidate();
         await CheckNowAsync();
+    }
+
+    /// <summary>
+    /// The optimizer speaks about files and lines; the default view says who is affected and which rule is used.
+    /// The original text stays under "Show details".
+    /// </summary>
+    public static string PlainMessage(BuildCheckItem item, IEnumerable<Build> builds)
+    {
+        if (item.Overlap is { } overlap)
+        {
+            var other = overlap.OtherMod is { Length: > 0 } mod ? Loc.F($"the mod \"{mod}\"")
+                : builds.SelectMany(b => b.Assignments).FirstOrDefault(a => a.Id == overlap.OtherAssignmentId) is { Name.Length: > 0 } rule ? Loc.F($"your rule \"{rule.Name}\"")
+                : Loc.T("another rule");
+            var people = overlap.People.Count;
+            return overlap.OursFirst
+                ? Loc.F($"{people} people are also dressed by {other}. This rule is used for them.")
+                : Loc.F($"{people} people are also dressed by {other}, which is used for them instead of this rule.");
+        }
+        return item.Optimizer is not null ? Loc.T("A suggestion about the order or overlap of your rules. Show details for the full explanation.") : item.Message;
     }
 
     /// <summary>"Use my rule" / "Let the other mod dress them" / "Mix them randomly" on an overlap (applied to the draft).</summary>

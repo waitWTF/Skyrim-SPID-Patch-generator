@@ -126,7 +126,7 @@ public sealed class WizardTests
         vm.Navigate("rules"); Pump();
         var row = Assert.Single(vm.Rules.Rows);
         Assert.Contains("Farmers & Hunters", row.Name);
-        Assert.Matches(@"^1 rules · \d+ people$", vm.SummaryTitle);
+        Assert.Matches(@"^1 rule · \d+ people$", vm.SummaryTitle);
         Assert.NotNull(window.GetVisualDescendants().OfType<RulesView>().FirstOrDefault(v => v.IsEffectivelyVisible));
     }
 

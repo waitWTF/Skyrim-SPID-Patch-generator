@@ -114,7 +114,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
         }
         finally { updatingBuilds = false; }
         var (rules, people) = Workspace.Summary();
-        SummaryTitle = Loc.F($"{rules} rules · {people} people");
+        SummaryTitle = rules == 1 ? Loc.F($"1 rule · {people} people") : Loc.F($"{rules} rules · {people} people");
         if (rules > 0) SummaryText = Loc.F($"{people} people get new clothes in \"{Workspace.Active.Name}\".");
         else if (Host.Session.IsOpen) UpdateSessionSummaryText();
         else SummaryText = Loc.T("No one gets new clothes yet.");
