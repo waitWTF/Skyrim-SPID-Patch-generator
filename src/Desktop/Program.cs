@@ -13,6 +13,8 @@ internal static class Program
     public static int Main(string[] args)
     {
         Loc.InitializeFromSettings();
+        // Temporary folders of plans that were never saved (a crash, a closed window) older than a day.
+        WearableDistributor.Builds.BuildGenerator.SweepStaleTempFolders(TimeSpan.FromDays(1));
         if (args.Contains("--smoke-test") || args.Contains("--screenshots"))
         {
             var index = Array.IndexOf(args, "--screenshots");

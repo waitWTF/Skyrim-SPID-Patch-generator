@@ -127,3 +127,42 @@ public sealed class OutputFolderGuardTests
         Assert.Equal(files, Directory.GetFiles(target).Length);
     }
 }
+
+/// <summary>Plans that are never saved leave no temporary folders behind (review P3-5).</summary>
+public sealed class TempFolderTests
+{
+    public TempFolderTests() => Loc.Initialize("en");
+
+    [Fact]
+    public void DisposingAPlanDeletesItsStagingFolder()
+    {
+        var plan = BuildGenerator.Plan(DemoBuildFixture.NewBuild(), DemoBuildFixture.Environment);
+        Assert.True(Directory.Exists(plan.StagingFolder));
+        plan.Dispose();
+        Assert.False(Directory.Exists(plan.StagingFolder));
+        plan.Dispose();
+    }
+
+    [Fact]
+    public void TheStartupSweepRemovesOnlyOldFoldersOfThisApp()
+    {
+        var root = TestEnvironment.NewFolder("sweep");
+        string Make(string name, TimeSpan age)
+        {
+            var path = Path.Combine(root, name);
+            Directory.CreateDirectory(path);
+            File.WriteAllText(Path.Combine(path, "x.ini"), "");
+            Directory.SetLastWriteTimeUtc(path, DateTime.UtcNow - age);
+            return path;
+        }
+        var oldStage = Make("sspg-stage-old", TimeSpan.FromDays(3));
+        var oldEsp = Make("sspg-esp-old", TimeSpan.FromDays(2));
+        var fresh = Make("sspg-stage-new", TimeSpan.FromMinutes(5));
+        var other = Make("someone-else", TimeSpan.FromDays(9));
+        Assert.Equal(2, BuildGenerator.SweepStaleTempFolders(TimeSpan.FromDays(1), root));
+        Assert.False(Directory.Exists(oldStage));
+        Assert.False(Directory.Exists(oldEsp));
+        Assert.True(Directory.Exists(fresh));
+        Assert.True(Directory.Exists(other));
+    }
+}

@@ -80,6 +80,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
 
     partial void OnCurrentPageChanged(PageViewModel? value) { OnPropertyChanged(nameof(IsCheckAndSaveVisible)); OnPropertyChanged(nameof(Editor)); }
 
+    /// <summary>A rule editor that is left is done: its unsaved plan's temporary files go.</summary>
+    partial void OnCurrentPageChanged(PageViewModel? oldValue, PageViewModel? newValue)
+    {
+        if (oldValue is IDisposable done && !ReferenceEquals(oldValue, newValue)) done.Dispose();
+    }
+
     private bool updatingBuilds;
     private int simulationVersion;
 

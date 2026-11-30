@@ -578,4 +578,18 @@ public sealed class WizardTests
         Assert.Empty(DistrFiles(output));
         Assert.Contains("undone", vm.BuildsPage.UndoSaveMessage);
     }
+
+    [AvaloniaFact]
+    public async Task Leaving_the_editor_deletes_the_unsaved_plans_temporary_files()
+    {
+        var (_, vm, _) = await OpenDemo();
+        var before = Directory.GetDirectories(Path.GetTempPath(), "sspg-stage-*").ToHashSet();
+        var editor = NewRule(vm, "townsfolk.miners");
+        editor.SetAlways(editor.AlwaysPicker.Items.First(r => r.Form?.EditorId == "DemoRangerOutfit").Form);
+        editor.GoTo(RuleEditorViewModel.CheckStep);
+        await Settle(editor);
+        Assert.NotEmpty(Directory.GetDirectories(Path.GetTempPath(), "sspg-stage-*").Except(before));
+        vm.Navigate("rules"); Pump();
+        Assert.Empty(Directory.GetDirectories(Path.GetTempPath(), "sspg-stage-*").Except(before));
+    }
 }

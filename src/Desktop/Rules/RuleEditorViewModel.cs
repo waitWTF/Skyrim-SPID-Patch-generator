@@ -33,7 +33,7 @@ public interface IRuleEditorShell
 /// It edits a copy of the build (<see cref="Draft"/>) and only commits it on Save; with no rule it is the
 /// whole-build "Check &amp; save". Enter = next, Esc = back.
 /// </summary>
-public sealed partial class RuleEditorViewModel : PageViewModel
+public sealed partial class RuleEditorViewModel : PageViewModel, IDisposable
 {
     public const int WhoStep = 0, AlwaysStep = 1, SometimesStep = 2, CheckStep = 3;
 
@@ -745,10 +745,14 @@ public sealed partial class RuleEditorViewModel : PageViewModel
         return (report, plan, error, summary);
     }
 
-    private static void Discard(GenerationPlan? old)
+    private static void Discard(GenerationPlan? old) => old?.Dispose();
+
+    /// <summary>The editor was left: stop pending checks and delete the last plan's temporary files.</summary>
+    public void Dispose()
     {
-        if (old is null) return;
-        try { if (Directory.Exists(old.StagingFolder)) Directory.Delete(old.StagingFolder, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        checkTimer.Stop();
+        checkVersion++;
+        Discard(plan);
     }
 
     private void Fill(BuildCheckReport checkReport)

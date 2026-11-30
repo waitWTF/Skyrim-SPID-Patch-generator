@@ -48,13 +48,16 @@ public sealed record GenerationPlan(
     PeopleDiff People,
     /// <summary>A temp folder holding the planned files for inspection (deleted on <see cref="BuildGenerator.Apply"/>).</summary>
     string StagingFolder,
-    IReadOnlyList<string> Notes)
+    IReadOnlyList<string> Notes) : IDisposable
 {
     public bool HasChanges => Files.Any(f => f.Change != FileChangeKind.Unchanged);
     public IReadOnlyList<PlannedFile> HandEdited => Files.Where(f => f.HandEdited).ToList();
     public bool NeedsWindowsCompile { get; init; }
     /// <summary>The names the build had on disk when this save renames its files (the old files appear as Removed in <see cref="Files"/>).</summary>
     public BuildFileNames? RenamedFrom { get; init; }
+
+    /// <summary>Deletes <see cref="StagingFolder"/> (a plan that won't be applied). Safe to call twice.</summary>
+    public void Dispose() => BuildGenerator.DeleteQuietly(StagingFolder);
 }
 
 public sealed record ApplyResult(bool NoChanges, IReadOnlyList<string> Written, IReadOnlyList<string> Removed, IReadOnlyList<string> KeptTheirs, string? BackupFolder, string Message);
@@ -290,6 +293,38 @@ public static class BuildGenerator
             return merged.AsSpan().SequenceEqual(file.Existing) ? null : UnifiedDiff(file.RelativePath, file.Existing, merged, showMovesAsKept: true);
         }
         return file.UnifiedDiff;
+    }
+
+    /// <summary>The prefixes of the app's temporary folders in the system temp folder.</summary>
+    public static readonly IReadOnlyList<string> TempPrefixes = ["sspg-stage-", "sspg-esp-", "sspg-read-"];
+
+    internal static void DeleteQuietly(string folder)
+    {
+        try { if (folder.Length > 0 && Directory.Exists(folder)) Directory.Delete(folder, true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Diagnostics.Write(DiagnosticEvent.TemporaryCleanupFailed, e, DiagnosticLevel.Warning); }
+    }
+
+    /// <summary>
+    /// Deletes this app's temporary folders (plans that were never saved, plugin reads) older than <paramref name="olderThan"/>,
+    /// left behind by a crash or a closed window. Run at start-up. Returns how many were removed.
+    /// </summary>
+    public static int SweepStaleTempFolders(TimeSpan olderThan, string? tempRoot = null)
+    {
+        var root = tempRoot ?? Path.GetTempPath();
+        var removed = 0;
+        try
+        {
+            foreach (var folder in Directory.EnumerateDirectories(root))
+            {
+                var name = Path.GetFileName(folder);
+                if (!TempPrefixes.Any(p => name.StartsWith(p, StringComparison.Ordinal))) continue;
+                if (DateTime.UtcNow - Directory.GetLastWriteTimeUtc(folder) < olderThan) continue;
+                DeleteQuietly(folder);
+                if (!Directory.Exists(folder)) removed++;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Diagnostics.Write(DiagnosticEvent.TemporaryCleanupFailed, e, DiagnosticLevel.Warning); }
+        return removed;
     }
 
     /// <summary>Restores the folder's last backup (undo the last save).</summary>

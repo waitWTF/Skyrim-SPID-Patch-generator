@@ -341,8 +341,8 @@ public static class Program
             if (shown is { Length: > 0 } diff) foreach (var line in diff.Split('\n', StringSplitOptions.RemoveEmptyEntries)) output.WriteLine("    " + line);
             foreach (var record in file.RecordSummary) output.WriteLine("    " + record);
         }
-        if (!plan.Check.CanSave) { error.WriteLine("sspg generate: fix the blocking problems first; nothing was written."); return Failure; }
-        if (options.Has("dry-run")) { output.WriteLine(plan.HasChanges ? "Dry run: nothing was written." : "Dry run: everything is already up to date."); Directory.Delete(plan.StagingFolder, true); return Ok; }
+        if (!plan.Check.CanSave) { plan.Dispose(); error.WriteLine("sspg generate: fix the blocking problems first; nothing was written."); return Failure; }
+        if (options.Has("dry-run")) { output.WriteLine(plan.HasChanges ? "Dry run: nothing was written." : "Dry run: everything is already up to date."); plan.Dispose(); return Ok; }
         var result = Builds.BuildGenerator.Apply(plan, choice.Value);
         output.WriteLine(result.Message);
         foreach (var kept in result.KeptTheirs) output.WriteLine("  Kept your hand-edited " + kept);
