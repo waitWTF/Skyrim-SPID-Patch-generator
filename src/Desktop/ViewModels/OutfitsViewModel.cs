@@ -17,9 +17,13 @@ public sealed record OutfitModOption(string Key, string Label, int Count)
 }
 
 /// <summary>One outfit card: picture placeholder, name, "from <i>mod</i>", sex badge (always with a word), warning chip.</summary>
-public sealed class OutfitCard(OutfitEntry entry)
+public sealed partial class OutfitCard(OutfitEntry entry, Action? checkedChanged = null) : ObservableObject
 {
     public OutfitEntry Entry { get; } = entry;
+    /// <summary>Ticked for "Give these outfits to people…" (kept while the list is filtered).</summary>
+    [ObservableProperty] public partial bool IsChecked { get; set; }
+    partial void OnIsCheckedChanged(bool value) => checkedChanged?.Invoke();
+    public string CheckName => Loc.F($"Choose {Name}");
     public string Name => Entry.Name;
     public string FromText => Loc.F($"from {Entry.Mod}");
     public string SexBadge => SexText(Entry.Sex);
@@ -98,18 +102,44 @@ public sealed partial class OutfitsViewModel : PageViewModel
     public string NoMatchText => Loc.T("No outfit here matches. Try the other tab, another mod, or clear the search.");
     public string PickOutfitText => Loc.T("Pick an outfit to see who it fits, who gets it now and whether anything needs a look.");
 
-    public override string PrimaryActionText => Loc.T("Give this outfit to people… ▸");
-    public override Task PrimaryAsync() { Assign(); return Task.CompletedTask; }
+    /// <summary>The ticked outfits (across filters), else the selected one. Empty = nothing to give.</summary>
+    public IReadOnlyList<OutfitCard> Chosen => all.Where(c => c.IsChecked).ToList() is { Count: > 0 } ticked ? ticked : SelectedCard is { } card ? [card] : [];
+    public int CheckedCount => all.Count(c => c.IsChecked);
+    public bool HasChecked => CheckedCount > 0;
+    public bool CanAssign => Chosen.Count > 0;
+    public string AssignHint => Loc.T("Tick one or more outfits, or pick one, to give it to people.");
+    public string CheckedText => CheckedCount == 0 ? "" : CheckedCount == 1 ? Loc.T("1 outfit chosen") : Loc.F($"{CheckedCount} outfits chosen");
+
+    public override string PrimaryActionText => Chosen.Count > 1 ? Loc.T("Give these outfits to people… ▸") : Loc.T("Give this outfit to people… ▸");
+    public override Task PrimaryAsync() { if (CanAssign) Assign(); return Task.CompletedTask; }
+
+    private void OnChosenChanged()
+    {
+        OnPropertyChanged(nameof(Chosen)); OnPropertyChanged(nameof(CheckedCount)); OnPropertyChanged(nameof(HasChecked)); OnPropertyChanged(nameof(CanAssign));
+        OnPropertyChanged(nameof(CheckedText)); OnPropertyChanged(nameof(PrimaryActionText));
+        AssignCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Ticks every outfit the list shows now (or unticks them when all are ticked).</summary>
+    [RelayCommand]
+    private void SelectAllVisible()
+    {
+        var tick = Cards.Any(c => !c.IsChecked);
+        foreach (var card in Cards) card.IsChecked = tick;
+    }
+
+    [RelayCommand] private void ClearChosen() { foreach (var card in all) card.IsChecked = false; }
 
     /// <summary>The outfits the user wants to hand out. The rule wizard subscribes later.</summary>
     public event EventHandler<AssignTargets>? AssignRequested;
 
     [RelayCommand] private Task Scan() => shell.ScanAsync();
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAssign))]
     private void Assign()
     {
-        var outfits = SelectedCard is { } card ? [card.Entry.Id] : Cards.Select(c => c.Entry.Id).ToList();
+        var outfits = Chosen.Select(c => c.Entry.Id).ToList();
+        if (outfits.Count == 0) return;
         AssignRequested?.Invoke(this, new AssignTargets([], [], outfits));
     }
 
@@ -121,7 +151,7 @@ public sealed partial class OutfitsViewModel : PageViewModel
 
     private void Load()
     {
-        all = host.Session.Outfits.Select(o => new OutfitCard(o)).ToList();
+        all = host.Session.Outfits.Select(o => new OutfitCard(o, OnChosenChanged)).ToList();
         Mods = new[] { new OutfitModOption("", Loc.T("All outfit mods"), all.Count) }
             .Concat(host.Session.OutfitMods.Select(m => new OutfitModOption(m.Mod, m.Mod, m.Count))).ToList();
         SelectedMod = Mods[0];
@@ -133,7 +163,7 @@ public sealed partial class OutfitsViewModel : PageViewModel
     partial void OnSelectedFitsChanged(FilterOption value) => ApplyFilter();
     partial void OnSelectedModChanged(OutfitModOption? value) => ApplyFilter();
     partial void OnSelectedTabChanged(int value) => ApplyFilter();
-    partial void OnSelectedCardChanged(OutfitCard? value) => Detail = value is null ? null : DetailFor(value.Entry);
+    partial void OnSelectedCardChanged(OutfitCard? value) { Detail = value is null ? null : DetailFor(value.Entry); OnChosenChanged(); }
 
     public void FlushSearch() { debounce.Stop(); ApplyFilter(); }
 

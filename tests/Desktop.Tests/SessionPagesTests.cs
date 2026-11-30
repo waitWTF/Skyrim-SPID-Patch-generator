@@ -264,11 +264,12 @@ public sealed class SessionPagesTests
         foreach (var (page, names) in new[]
         {
             ("people", new[] { "SearchBox", "NamedPicker", "ShowFilter", "SexFilter", "GroupTree", "Tabs", "PeopleList", "AssignButton" }),
-            ("outfits", new[] { "SearchBox", "FitsFilter", "ModList", "Tabs", "CardList", "AssignButton" }),
+            ("outfits", new[] { "SearchBox", "FitsFilter", "ModList", "Tabs", "SelectAllVisible", "CardList", "AssignButton" }),
         })
         {
             vm.Navigate(page); Pump();
             if (page == "people") vm.People.SelectedTab = 1;
+            if (page == "outfits") vm.Outfits.SelectedCard = vm.Outfits.Cards[0]; // the button is off until an outfit is chosen
             Pump();
             var view = (Control)Visible<UserControl>(window).First(v => v is PeopleView or OutfitsView);
             var targets = names.Select(n => view.GetVisualDescendants().OfType<Control>().First(c => c.Name == n)).ToList();
@@ -300,5 +301,40 @@ public sealed class SessionPagesTests
                 .Select(c => $"{key}: {c.GetType().Name} {c.Name}").ToList();
             Assert.Empty(unnamed);
         }
+    }
+
+    [AvaloniaFact]
+    public async Task Outfits_can_be_ticked_and_only_the_chosen_ones_are_given()
+    {
+        var (window, vm, _) = await OpenDemo();
+        vm.Navigate("outfits"); Pump();
+        var page = vm.Outfits;
+        AssignTargets? raised = null;
+        page.AssignRequested += (_, t) => raised = t;
+
+        // Nothing chosen: the button is off and a hint says what to do (it no longer sends every visible outfit).
+        page.SelectedCard = null; Pump();
+        Assert.False(page.CanAssign);
+        Assert.False(page.AssignCommand.CanExecute(null));
+        Assert.False(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AssignButton").IsEffectivelyEnabled);
+        await page.PrimaryAsync();
+        Assert.Null(raised);
+
+        // Tick two cards: both are sent, the selection doesn't matter.
+        page.Cards[0].IsChecked = true; page.Cards[1].IsChecked = true;
+        page.SelectedCard = page.Cards[2]; Pump();
+        Assert.Equal("Give these outfits to people… ▸", page.PrimaryActionText);
+        page.AssignCommand.Execute(null);
+        Assert.Equal([page.Cards[0].Entry.Id, page.Cards[1].Entry.Id], raised!.OutfitIds);
+
+        // Select all visible ticks every card shown; Clear unticks; then only the selected card is sent.
+        page.SelectAllVisibleCommand.Execute(null);
+        Assert.All(page.Cards, c => Assert.True(c.IsChecked));
+        Assert.Equal(page.Cards.Count, page.CheckedCount);
+        page.ClearChosenCommand.Execute(null);
+        Assert.Equal(0, page.CheckedCount);
+        page.AssignCommand.Execute(null);
+        Assert.Equal([page.Cards[2].Entry.Id], raised!.OutfitIds);
+        Assert.Equal("Give this outfit to people… ▸", page.PrimaryActionText);
     }
 }

@@ -51,24 +51,33 @@
             <TabStripItem Content="{Binding NotGivenTabText}" AutomationProperties.Name="{Binding NotGivenTabText}" />
             <TabStripItem Content="{Binding GivenTabText}" AutomationProperties.Name="{Binding GivenTabText}" />
           </TabStrip>
+          <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding HasCards}">
+            <Button Name="SelectAllVisible" Classes="quiet" Content="{l:Tr 'Select all visible'}" Command="{Binding SelectAllVisibleCommand}"
+                    AutomationProperties.Name="{l:Tr 'Select all visible outfits'}" Margin="0,0,8,0" />
+            <Button Classes="quiet" Content="{l:Tr 'Clear choice'}" Command="{Binding ClearChosenCommand}" IsVisible="{Binding HasChecked}"
+                    AutomationProperties.Name="{l:Tr 'Untick all outfits'}" Margin="0,0,8,0" />
+            <TextBlock Classes="caption" Text="{Binding CheckedText}" VerticalAlignment="Center" />
+          </WrapPanel>
           <Panel>
             <!-- Virtualized (VirtualizingStackPanel); each item is one flat card. -->
             <ListBox Name="CardList" ItemsSource="{Binding Cards}" SelectedItem="{Binding SelectedCard}" IsVisible="{Binding HasCards}"
                      Background="Transparent" AutomationProperties.Name="{l:Tr 'Outfits'}">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:OutfitCard">
-                  <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding AccessibleName}" Margin="0,4">
+                  <Grid ColumnDefinitions="Auto,Auto,*,Auto" AutomationProperties.Name="{Binding AccessibleName}" Margin="0,4">
+                    <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center" Margin="0,0,8,0" AutomationProperties.Name="{Binding CheckName}"
+                              ToolTip.Tip="{l:Tr 'Choose this outfit to give it to people together with others'}" />
                     <!-- Picture placeholder (pictures come later) -->
-                    <Border Classes="raised" Width="56" Height="56" Padding="0" Margin="0,0,12,0" ToolTip.Tip="{l:Tr 'No picture yet'}">
+                    <Border Grid.Column="1" Classes="raised" Width="56" Height="56" Padding="0" Margin="0,0,12,0" ToolTip.Tip="{l:Tr 'No picture yet'}">
                       <Path Data="M 6,8 L 14,3 L 18,6 L 22,3 L 30,8 L 26,15 L 24,13 L 24,30 L 12,30 L 12,13 L 10,15 Z" Fill="{DynamicResource MutedBrush}"
                             Stretch="Uniform" Margin="12" />
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                       <TextBlock Classes="caption" Text="{Binding FromText}" TextTrimming="CharacterEllipsis" />
                       <TextBlock Classes="caption" Text="{Binding PiecesText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
+                    <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
                       <Border Classes="raised" Padding="8,2" CornerRadius="10" HorizontalAlignment="Right">
                         <TextBlock Classes="caption" Text="{Binding SexBadge}" />
                       </Border>
@@ -91,7 +100,8 @@
           <DockPanel>
             <Button DockPanel.Dock="Bottom" Name="AssignButton" Content="{Binding PrimaryActionText}" Command="{Binding AssignCommand}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,12,0,0"
-                    AutomationProperties.Name="{l:Tr 'Give this outfit to people'}" />
+                    AutomationProperties.Name="{Binding PrimaryActionText}" />
+            <TextBlock DockPanel.Dock="Bottom" Classes="caption" Text="{Binding AssignHint}" TextWrapping="Wrap" IsVisible="{Binding !CanAssign}" Margin="0,8,0,0" />
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <StackPanel Spacing="{DynamicResource SpaceS}">
                 <TextBlock Classes="muted" Text="{Binding PickOutfitText}" TextWrapping="Wrap" IsVisible="{Binding !HasDetail}" />
