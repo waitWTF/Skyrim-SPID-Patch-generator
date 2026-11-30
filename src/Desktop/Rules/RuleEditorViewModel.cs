@@ -132,6 +132,8 @@ public sealed partial class RuleEditorViewModel : PageViewModel
         _ => Loc.T("Save to my build ✓"),
     };
 
+    public override bool PrimaryWritesFiles => !(CurrentStep < CheckStep && !IsExpert);
+
     public override Task PrimaryAsync()
     {
         if (IsSaved) return Task.CompletedTask;

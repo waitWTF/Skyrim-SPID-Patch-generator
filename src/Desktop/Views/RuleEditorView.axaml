@@ -296,7 +296,7 @@
             <StackPanel Spacing="{DynamicResource SpaceM}" IsVisible="{Binding Check.IsOpen}">
               <StackPanel Spacing="{DynamicResource SpaceXs}" IsVisible="{Binding IsRuleEditor}">
                 <TextBlock Classes="muted" Text="{l:Tr 'Name of this rule'}" />
-                <TextBox Text="{Binding RuleName}" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"
+                <TextBox Name="RuleNameBox" Text="{Binding RuleName}" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"
                          PlaceholderText="{l:Tr 'A name you will recognise, e.g. Farmers – everyday'}" AutomationProperties.Name="{l:Tr 'Name of this rule'}" />
               </StackPanel>
 

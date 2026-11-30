@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -62,9 +63,23 @@ public partial class MainWindow : Window
         if (sender is Button { Tag: DialogButton button }) Vm?.Dialog.Choose(button);
     }
 
+    /// <summary>A text box, auto-complete box or number box (or something inside one) has the key.</summary>
+    private static bool IsTextEntry(object? source) =>
+        source is Visual visual && visual.GetSelfAndVisualAncestors().Any(v => v is TextBox or AutoCompleteBox or NumericUpDown);
+
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || Vm is not { } vm || e.KeyModifiers != KeyModifiers.None) return;
+        if (e.Handled || Vm is not { } vm) return;
+        // Ctrl/Cmd+Enter runs the page's primary action from anywhere, text boxes included.
+        if (e.Key == Key.Enter && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta && !vm.Dialog.IsOpen && vm.Repatch is null)
+        {
+            _ = vm.PrimaryAsync();
+            e.Handled = true;
+            return;
+        }
+        if (e.KeyModifiers != KeyModifiers.None) return;
+        // Enter in a text box never saves files: typing a name and pressing Enter must not write anything.
+        if (e.Key == Key.Enter && !vm.Dialog.IsOpen && vm.Repatch is null && IsTextEntry(e.Source) && vm.CurrentPage?.PrimaryWritesFiles == true) return;
         if (vm.Repatch is { } repatch && !vm.Dialog.IsOpen && e.Key is Key.Escape or Key.Enter)
         {
             if (e.Key == Key.Escape) repatch.Cancel(); else repatch.Continue();

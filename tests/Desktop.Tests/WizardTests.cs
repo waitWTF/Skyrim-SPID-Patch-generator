@@ -514,4 +514,27 @@ public sealed class WizardTests
         Assert.True(editor.LatestCheck.IsCompleted);
         Assert.False(editor.IsChecking);
     }
+
+    [AvaloniaFact]
+    public async Task Enter_in_a_text_box_never_saves_but_Ctrl_Enter_does()
+    {
+        var (window, vm, folder) = await OpenDemo();
+        var editor = NewRule(vm, "townsfolk.miners");
+        editor.SetAlways(editor.AlwaysPicker.Items.First(r => r.Form?.EditorId == "DemoRangerOutfit").Form);
+        editor.GoTo(RuleEditorViewModel.CheckStep);
+        await Settle(editor);
+        Assert.True(editor.CanSave);
+        var name = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "RuleNameBox");
+        name.Focus(); Pump();
+        window.KeyTextInput("Miners");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None); Pump();
+        await Task.Delay(50); Pump();
+        Assert.False(editor.IsSaved);
+        Assert.Empty(DistrFiles(Path.Combine(folder, "out")));
+
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.Control);
+        for (var i = 0; i < 200 && !editor.IsSaved; i++) { Pump(); await Task.Delay(10); }
+        Assert.True(editor.IsSaved);
+        Assert.Single(DistrFiles(Path.Combine(folder, "out")));
+    }
 }

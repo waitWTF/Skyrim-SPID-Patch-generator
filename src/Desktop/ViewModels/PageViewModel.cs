@@ -16,6 +16,12 @@ public abstract partial class PageViewModel(string title, string helper) : Obser
     public virtual string? PrimaryActionText => null;
     public virtual Task PrimaryAsync() => Task.CompletedTask;
 
+    /// <summary>
+    /// True when the primary action writes files (Save). Enter typed in a text box then does nothing, so a name can't
+    /// save by accident; the button or Ctrl+Enter still does.
+    /// </summary>
+    public virtual bool PrimaryWritesFiles => false;
+
     /// <summary>Handle Esc inside the page (close a sub-state). Return false to let the shell go back.</summary>
     public virtual bool GoBack() => false;
 }

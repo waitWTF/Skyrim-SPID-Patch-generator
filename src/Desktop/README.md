@@ -12,7 +12,7 @@ dotnet test tests/Desktop.Tests                                    # Avalonia.He
 ## Rules for pages
 
 - Every page is a `PageViewModel` (title, helper line, optional primary action) plus a view registered in `ViewLocator`.
-- Enter runs the page's primary action, and Esc goes back or closes the dialog (handled in `MainWindow`). Keep one `primary` button per page.
+- Enter runs the page's primary action, and Esc goes back or closes the dialog (handled in `MainWindow`). Enter typed in a text box does not run a primary action that writes files (`PrimaryWritesFiles`); Ctrl+Enter always runs it. Keep one `primary` button per page.
 - All text goes through `{l:Tr 'English text'}` (XAML) or `Loc.T` / `Loc.F` (C#). The catalogs are keyed by English text.
 - Take every size and colour from tokens (`Themes/AppTheme.axaml`), never from literals. Font sizes are `DynamicResource FontSize*`, so the 100/125/150 % text setting (`FontScale`) reaches them.
 - Set `AutomationProperties.Name` on every interactive control. `ShellTests` checks this for each page.
