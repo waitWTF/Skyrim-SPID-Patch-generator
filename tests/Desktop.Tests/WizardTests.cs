@@ -537,4 +537,40 @@ public sealed class WizardTests
         Assert.True(editor.IsSaved);
         Assert.Single(DistrFiles(Path.Combine(folder, "out")));
     }
+
+    [AvaloniaFact]
+    public async Task A_save_can_be_undone_from_the_success_notice_and_the_Builds_page()
+    {
+        var (_, vm, folder) = await OpenDemo();
+        var output = Path.Combine(folder, "out");
+        var editor = NewRule(vm, "townsfolk.miners");
+        editor.SetAlways(editor.AlwaysPicker.Items.First(r => r.Form?.EditorId == "DemoRangerOutfit").Form);
+        editor.GoTo(RuleEditorViewModel.CheckStep);
+        await Settle(editor);
+        await editor.SaveAsync(); Pump();
+        Assert.Single(DistrFiles(output));
+
+        // The success notice offers "Undo this save": the first save is undone, so the folder is empty again.
+        var undo = editor.Result!.Actions.Single(a => a.Label == "Undo this save");
+        var running = Run(undo); Pump();
+        Assert.True(vm.Dialog.IsOpen);
+        vm.Dialog.Accept(); await running; Pump();
+        Assert.Empty(DistrFiles(output));
+        Assert.Equal("Save undone", editor.Result!.Title);
+        Assert.Null(vm.Workspace.Active.LastPatch);
+        Assert.Single(vm.Workspace.Active.Assignments); // the rule itself stays
+
+        // Save again (Check & save), then undo from the Builds page.
+        await vm.CheckAndSaveAsync(); Pump();
+        var check = Assert.IsType<RuleEditorViewModel>(vm.CurrentPage);
+        await Settle(check);
+        await check.SaveAsync(); Pump();
+        Assert.Single(DistrFiles(output));
+        vm.Navigate("builds"); Pump();
+        Assert.True(vm.BuildsPage.CanUndoSave);
+        running = vm.BuildsPage.UndoSaveCommand.ExecuteAsync(null); Pump();
+        vm.Dialog.Accept(); await running; Pump();
+        Assert.Empty(DistrFiles(output));
+        Assert.Contains("undone", vm.BuildsPage.UndoSaveMessage);
+    }
 }

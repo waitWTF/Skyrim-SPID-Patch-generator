@@ -131,6 +131,33 @@ public sealed partial class BuildWorkspace : ObservableObject
     }
 
     /// <summary>
+    /// "Undo the last save": after a confirmation, puts the files of the build's folder back as they were before its last
+    /// save (from the backup made first). The rules are not changed. Returns a plain message, or null when cancelled.
+    /// </summary>
+    public async Task<string?> UndoLastSaveAsync(Dialogs.IAppDialog dialog, Build build)
+    {
+        var folder = build.OutputFolder;
+        if (!BuildGenerator.HasBackup(folder)) return Loc.T("There is no earlier save of this build to go back to.");
+        var answer = await dialog.ShowAsync(new Dialogs.DialogRequest(Loc.T("Undo the last save?"),
+            Loc.F($"The files in {folder} go back to how they were before the last save. Your rules stay as they are, so you can save again any time."),
+            [new Dialogs.DialogButton(Loc.T("Keep the save"), "cancel", IsCancel: true), new Dialogs.DialogButton(Loc.T("Undo the save"), "ok", IsPrimary: true)],
+            Controls.NoticeSeverity.Fyi));
+        if (answer != "ok") return null;
+        try { await Task.Run(() => BuildGenerator.RestoreLastBackup(folder)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
+        {
+            await dialog.ShowAsync(Dialogs.DialogRequest.Info(Loc.T("The save could not be undone"), Loc.T("Nothing was changed. Close programs that use the folder and try again.") + "\n\n" + e.Message));
+            return null;
+        }
+        var manifest = Path.Combine(folder, build.Files.Manifest);
+        var restored = File.Exists(manifest) ? BuildManifest.TryRead(manifest) : null;
+        Edit(build, Loc.T("Save undone"), b => b.LastPatch = restored is null ? null
+            : new LastPatchInfo { ManifestPath = manifest, LoadOrderFingerprint = restored.LoadOrderFingerprint, GeneratedAtUtc = restored.GeneratedAtUtc });
+        RaiseChanged();
+        return Loc.T("The last save was undone: the folder has its previous files again. Your rules are unchanged.");
+    }
+
+    /// <summary>
     /// The mod's own outfit for an outfit the earlier app made from pieces: same name, else the plugin's outfit that uses
     /// none of the pieces the user left out and has the most pieces.
     /// </summary>

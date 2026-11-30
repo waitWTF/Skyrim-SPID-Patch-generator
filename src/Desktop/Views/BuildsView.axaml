@@ -44,6 +44,12 @@
             <TextBlock Grid.Column="1" Text="{Binding Selected.FolderText, FallbackValue=''}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <Button Grid.Column="2" Content="{l:Tr 'Change folder…'}" Command="{Binding ChangeFolderCommand}" AutomationProperties.Name="{l:Tr 'Change the folder this build saves to'}" />
           </Grid>
+          <WrapPanel>
+            <Button Name="UndoSaveButton" Content="{l:Tr 'Undo the last save'}" Command="{Binding UndoSaveCommand}" IsEnabled="{Binding CanUndoSave}" Margin="0,0,8,4"
+                    AutomationProperties.Name="{l:Tr 'Undo the last save of this build'}"
+                    ToolTip.Tip="{l:Tr 'Puts the files of this build’s folder back as they were before the last save. Your rules stay as they are.'}" />
+            <TextBlock Classes="caption" Text="{Binding UndoSaveMessage}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </WrapPanel>
           <StackPanel Spacing="{DynamicResource SpaceXs}" IsVisible="{Binding IsLegacy}">
             <TextBlock Classes="caption" Text="{Binding LegacyHelp}" />
             <Button Name="MoveLegacyButton" Content="{l:Tr 'Move these rules into a new build'}" Command="{Binding MoveToNewBuildCommand}"

@@ -64,11 +64,14 @@ internal static class PatchOutputTransaction
         return Path.Combine(PlatformPaths.BackupsRoot, hash);
     }
 
+    /// <summary>True when the folder has a backup that <see cref="Restore"/> can put back.</summary>
+    internal static bool HasBackup(string directory) => !string.IsNullOrWhiteSpace(directory) && LatestBackup(NormalizeRoot(directory)) is not null;
+
     internal static void EnsureNoInterruptedWrite(string directory)
     {
         var latest = LatestBackup(directory);
         if (latest is not null && ReadSnapshot(latest) is { SchemaVersion: 2, State: "Ready" } snapshot && snapshot.Files.Count > 0)
-            throw new InvalidOperationException("An earlier output update was interrupted. Use Restore last backup in Patch Overview before generating another patch.");
+            throw new InvalidOperationException(Loc.T("An earlier save into this folder was interrupted. Put the previous files back first (Builds page: Undo the last save; in the earlier Windows app: Patch Overview, Restore last backup), then save again."));
     }
 
     // Caller holds Acquire() for the entire read/modify/write operation.

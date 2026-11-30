@@ -965,7 +965,9 @@ public sealed partial class RuleEditorViewModel : PageViewModel
             };
             if (keptTheirs.Count > 0) messages.Add(Loc.T("Your hand-edited file was kept as it was."));
             Result = new NoticeItem(NoticeSeverity.Fyi, Loc.T("Saved"), messages,
-                [new NoticeAction(Loc.T("Make another rule"), AnotherRuleCommand), new NoticeAction(Loc.T("See my rules"), SeeRulesCommand)],
+                noChanges
+                    ? [new NoticeAction(Loc.T("Make another rule"), AnotherRuleCommand), new NoticeAction(Loc.T("See my rules"), SeeRulesCommand)]
+                    : [new NoticeAction(Loc.T("Make another rule"), AnotherRuleCommand), new NoticeAction(Loc.T("See my rules"), SeeRulesCommand), new NoticeAction(Loc.T("Undo this save"), UndoSaveCommand)],
                 technical);
             IsSaved = true;
         }
@@ -982,6 +984,16 @@ public sealed partial class RuleEditorViewModel : PageViewModel
     }
 
     [RelayCommand] private Task AnotherRule() => shell.NewRuleAsync();
+
+    /// <summary>"Undo this save": puts the folder's previous files back (the rules stay saved in the app).</summary>
+    [RelayCommand]
+    private async Task UndoSave()
+    {
+        var build = workspace.Builds.FirstOrDefault(b => b.Id == Draft.Id);
+        if (build is null || await workspace.UndoLastSaveAsync(dialog, build) is not { } message) return;
+        Result = new NoticeItem(NoticeSeverity.Fyi, Loc.T("Save undone"), [message],
+            [new NoticeAction(Loc.T("See my rules"), SeeRulesCommand)]);
+    }
     [RelayCommand] private void SeeRules() => shell.CloseEditor("rules");
 
     /// <summary>Turning "my rules win over other mods" on or off renames the files on the next save.</summary>

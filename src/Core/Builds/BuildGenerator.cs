@@ -295,6 +295,9 @@ public static class BuildGenerator
     /// <summary>Restores the folder's last backup (undo the last save).</summary>
     public static void RestoreLastBackup(string outputFolder) => PatchOutputTransaction.Restore(outputFolder, _ => { });
 
+    /// <summary>True when <see cref="RestoreLastBackup"/> has a backup of this folder to put back.</summary>
+    public static bool HasBackup(string outputFolder) => PatchOutputTransaction.HasBackup(outputFolder);
+
     // ------------------------------------------------------------------ plugin
 
     private static byte[] WritePlugin(Build build, CompiledBuild compiled, BuildCheckReport check, BuildEnvironment environment, Func<string, uint> allocate)

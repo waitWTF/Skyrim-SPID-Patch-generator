@@ -107,7 +107,7 @@ public sealed partial class BuildsViewModel : PageViewModel
             var setup = workspace.Host.Session.ResolvedSetup;
             Profiles = setup?.IsMo2 == true ? setup.Mo2Profiles : [];
             SelectedProfile = Selected?.Build.Mo2ProfileLink?.Profile;
-            OnPropertyChanged(nameof(HasSeveralBuilds)); OnPropertyChanged(nameof(HasProfiles)); OnPropertyChanged(nameof(WinsOverOtherMods)); OnPropertyChanged(nameof(IncludeResetTool));
+            OnPropertyChanged(nameof(HasSeveralBuilds)); OnPropertyChanged(nameof(HasProfiles)); OnPropertyChanged(nameof(WinsOverOtherMods)); OnPropertyChanged(nameof(IncludeResetTool)); OnPropertyChanged(nameof(CanUndoSave));
         }
         finally { refreshing = false; }
     }
@@ -140,7 +140,7 @@ public sealed partial class BuildsViewModel : PageViewModel
 
     partial void OnSelectedChanged(BuildRow? value)
     {
-        OnPropertyChanged(nameof(WinsOverOtherMods)); OnPropertyChanged(nameof(IncludeResetTool));
+        OnPropertyChanged(nameof(WinsOverOtherMods)); OnPropertyChanged(nameof(IncludeResetTool)); OnPropertyChanged(nameof(CanUndoSave));
         if (refreshing) return;
         refreshing = true;
         try { SelectedProfile = value?.Build.Mo2ProfileLink?.Profile; } finally { refreshing = false; }
@@ -219,6 +219,17 @@ public sealed partial class BuildsViewModel : PageViewModel
         var folder = await workspace.ConfirmOutputFolderAsync(dialog, await PickFolder(), row.Build.Name);
         if (folder is null) return;
         workspace.Edit(row.Build, Loc.T("Folder changed"), b => b.OutputFolder = folder);
+    }
+
+    /// <summary>The selected build's folder has a backup from a save, so the save can be undone.</summary>
+    public bool CanUndoSave => Selected is { } row && BuildGenerator.HasBackup(row.Build.OutputFolder);
+    [ObservableProperty] public partial string UndoSaveMessage { get; private set; } = "";
+
+    [RelayCommand]
+    private async Task UndoSave()
+    {
+        if (Selected is not { } row) return;
+        if (await workspace.UndoLastSaveAsync(dialog, row.Build) is { } message) UndoSaveMessage = message;
     }
 
     [RelayCommand]
