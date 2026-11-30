@@ -1,0 +1,56 @@
+# Builds, tests and publishes the "nightly" pre-release on every push to the nightly branch.
+# The release keeps the tag "nightly" and is replaced each time, so its download links never change.
+name: Nightly
+
+on:
+  push:
+    branches: [nightly]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Tests
+        run: |
+          dotnet test tests/Core.Tests/WearableDistributor.Core.Tests.csproj -c Release
+          dotnet test tests/Desktop.Tests/WearableDistributor.Desktop.Tests.csproj -c Release
+
+      - name: Package
+        run: |
+          sudo apt-get install -y -qq zip >/dev/null
+          tools/package-mod.sh
+          echo "VERSION=$(ls dist | sed -n 's/^mod-//p' | head -n 1)" >> "$GITHUB_ENV"
+
+      - name: Smoke test the Linux build
+        run: |
+          mkdir -p /tmp/smoke && tar -C /tmp/smoke -xzf dist/mod-$VERSION/*linux-x64.tar.gz
+          /tmp/smoke/*/SkyrimSPIDPatchGenerator.Desktop --smoke-test | grep smoke-ok
+
+      - name: Publish the nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nightly --yes --cleanup-tag || true
+          gh release create nightly dist/mod-$VERSION/* \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Nightly $VERSION (new cross-platform app, test build)" \
+            --notes-file .github/nightly-notes.md
