@@ -206,7 +206,7 @@ Each finding has a plain sentence and a [Fix] button (applied to the assignment,
 - Generate into staging → compare with the manifest hashes → **diff preview** with people first ("+38 people get new clothes, 4 change, 2 go back to normal"), the file diff on request.
 - If a file's hash ≠ manifest (hand-edited): **Keep yours / Overwrite / Merge** (merge = keep foreign lines verbatim above our managed block). There is **always a backup first** (the existing `PatchOutputTransaction`).
 - Idempotent: same inputs give byte-identical files (no timestamps in the INI or ESP; the manifest timestamp is excluded from the comparison).
-- Builds can be switched, cloned, renamed, exported or imported as `.sspgbuild.json`, and linked to an MO2 profile.
+- Builds can be switched, cloned, renamed, exported or imported as `.sspgbuild.json`, and linked to a mod manager profile.
 
 ---
 
@@ -378,7 +378,7 @@ Drag ⠿ to reorder (keyboard: Alt+↑/↓). Order = who wins when rules overlap
 ### 10.8 Builds
 ```
 ┌ Builds ─────────────────────────────────────────────────────── [+ New build] ┐
-│ ● My Build        Saves to …/mods/SPID Outfits - My Build   MO2 profile Main │
+│ ● My Build        Saves to …/mods/SPID Outfits - My Build   Profile Main     │
 │   3 rules · last saved 2 days ago · ⚠ your mods changed since → [Update]     │
 │ ○ Survival run    Saves to …/mods/SPID Outfits - Survival   (no profile)     │
 │ [Switch] [Duplicate] [Rename] [Export…] [Import…] [Delete]                   │

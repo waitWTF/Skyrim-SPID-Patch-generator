@@ -56,9 +56,9 @@
                     AutomationProperties.Name="{l:Tr 'Move these rules into a new build'}" />
           </StackPanel>
           <WrapPanel>
-            <TextBlock Classes="muted" Text="{l:Tr 'Mod Organizer 2 profile:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
+            <TextBlock Classes="muted" Text="{l:Tr 'Mod manager profile:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
             <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="180" IsVisible="{Binding HasProfiles}"
-                      AutomationProperties.Name="{l:Tr 'Mod Organizer 2 profile for this build'}" Margin="0,0,0,4" />
+                      AutomationProperties.Name="{l:Tr 'Mod manager profile for this build'}" Margin="0,0,0,4" />
             <TextBlock Classes="caption" Text="{Binding NoProfilesText}" IsVisible="{Binding !HasProfiles}" VerticalAlignment="Center" />
           </WrapPanel>
           <StackPanel Spacing="{DynamicResource SpaceXs}">

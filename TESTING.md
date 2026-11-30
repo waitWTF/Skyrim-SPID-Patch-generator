@@ -76,7 +76,7 @@ Steps 2.7–2.11 use the rule wizard and the Rules/Builds pages. The CLI end-to-
 - [ ] Mod Organizer 2 (preferred) or Vortex. Note which, and the profile name.
 - [ ] Papyrus logging on for 3.6: `Skyrim.ini` → `[Papyrus]` → `bEnableLogging=1`, `bEnableTrace=1`.
 - [ ] Make a **new save** (or a backup of your saves). Note the game version from the main menu.
-- [ ] Start the app (Windows zip, or the Linux tarball for Proton). Write down which setups it found and whether the MO2 profile and mod count are right.
+- [ ] Start the app (Windows zip, or the Linux tarball for Proton). Write down which setups it found and whether the mod manager profile and mod count are right.
 
 ### 3.2 Create the build
 Build "Test Build", saved to `<MO2>/mods/SPID Outfits - Test Build` (Vortex: a folder you then install as a mod).

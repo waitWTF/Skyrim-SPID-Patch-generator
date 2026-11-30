@@ -16,7 +16,7 @@ public sealed class BuildRow(Build build, bool isActive, bool needsUpdate)
     public string Marker => IsActive ? "●" : "○";
     public string ActiveText => IsActive ? Loc.T("in use") : "";
     public string FolderText => Build.OutputFolder.Length == 0 ? Loc.T("No folder chosen yet") : Loc.F($"Saves to {Build.OutputFolder}");
-    public string ProfileText => Build.Mo2ProfileLink is { Profile.Length: > 0 } link ? Loc.F($"MO2 profile {link.Profile}") : Loc.T("(no profile)");
+    public string ProfileText => Build.Mo2ProfileLink is { Profile.Length: > 0 } link ? Loc.F($"Mod manager profile {link.Profile}") : Loc.T("(no profile)");
     public string DetailText
     {
         get
@@ -76,7 +76,7 @@ public sealed partial class BuildsViewModel : PageViewModel
     [ObservableProperty] public partial IReadOnlyList<string> Profiles { get; private set; } = [];
     [ObservableProperty] public partial string? SelectedProfile { get; set; }
     public bool HasProfiles => Profiles.Count > 0;
-    public string NoProfilesText => Loc.T("Profiles show up here when your game setup is Mod Organizer 2.");
+    public string NoProfilesText => Loc.T("Profiles show up here when your mod manager uses profiles (Mod Organizer 2 does).");
 
     /// <summary>Inline name box for New and Rename (Esc cancels).</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsNaming))] public partial string? NamingMode { get; private set; }
