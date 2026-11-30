@@ -13,8 +13,11 @@ public sealed partial class RepatchViewModel : ObservableObject
 {
     private readonly TaskCompletionSource<HandEditChoice?> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private readonly GenerationPlan plan;
+
     public RepatchViewModel(GenerationPlan plan)
     {
+        this.plan = plan;
         var folder = Path.GetFileName(plan.OutputFolder.TrimEnd('/', '\\'));
         Message = Loc.F($"Someone edited \"{folder}\" after the last save. What should happen to their changes?");
         Choices =
@@ -28,26 +31,40 @@ public sealed partial class RepatchViewModel : ObservableObject
             if (e.PropertyName == nameof(RepatchChoice.IsSelected) && s is RepatchChoice { IsSelected: true } picked) Selected = picked;
         };
         Selected = Choices[1];
-        var diff = new StringBuilder();
-        foreach (var file in plan.HandEdited)
-        {
-            diff.AppendLine(file.UnifiedDiff is { Length: > 0 } text ? text.TrimEnd() : Loc.F($"{file.RelativePath}: this file changed (it can't be shown as text)."));
-            diff.AppendLine();
-        }
-        Differences = diff.ToString().TrimEnd();
         Files = plan.HandEdited.Select(f => f.RelativePath).ToList();
+    }
+
+    /// <summary>What the chosen option does to their file, line by line (refreshed when the choice changes).</summary>
+    public string Differences
+    {
+        get
+        {
+            var diff = new StringBuilder();
+            foreach (var file in plan.HandEdited)
+            {
+                var text = BuildGenerator.DiffFor(plan, file, Selected.Value);
+                diff.AppendLine(text is { Length: > 0 } ? text.TrimEnd()
+                    : Selected.Value == HandEditChoice.KeepTheirs || file.IsIni ? Loc.F($"{file.RelativePath}: stays exactly as it is.")
+                    : Loc.F($"{file.RelativePath}: this file changes (it can't be shown as text)."));
+                diff.AppendLine();
+            }
+            return diff.ToString().TrimEnd();
+        }
     }
 
     public string Title => Loc.T("Your distribution file was changed outside the app");
     public string Message { get; }
     public IReadOnlyList<RepatchChoice> Choices { get; }
     public IReadOnlyList<string> Files { get; }
-    public string Differences { get; }
     public string BackupNote => Loc.T("A backup is always made first.");
     [ObservableProperty] public partial RepatchChoice Selected { get; set; }
     [ObservableProperty] public partial bool ShowDifferences { get; set; }
 
-    partial void OnSelectedChanged(RepatchChoice value) { foreach (var c in Choices) c.IsSelected = c == value; }
+    partial void OnSelectedChanged(RepatchChoice value)
+    {
+        foreach (var c in Choices) c.IsSelected = c == value;
+        OnPropertyChanged(nameof(Differences));
+    }
 
     public Task<HandEditChoice?> Result => done.Task;
 

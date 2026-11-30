@@ -275,6 +275,23 @@ public static class BuildGenerator
         finally { try { if (Directory.Exists(plan.StagingFolder)) Directory.Delete(plan.StagingFolder, true); } catch (IOException) { } }
     }
 
+    /// <summary>
+    /// What saving does to a hand-edited <paramref name="file"/> with <paramref name="choice"/>, as a unified diff of the
+    /// file on disk against what <see cref="Apply"/> will really write: nothing for "keep theirs", the merged file for
+    /// "merge" (their lines stay), the planned file for "overwrite". Null when nothing changes.
+    /// </summary>
+    public static string? DiffFor(GenerationPlan plan, PlannedFile file, HandEditChoice choice)
+    {
+        if (!file.HandEdited || choice == HandEditChoice.KeepTheirs) return null;
+        if (choice == HandEditChoice.Merge && file.IsIni && file.Content is not null && file.Existing is not null)
+        {
+            var merged = Merge(file.Existing, file.Content, plan.Manifest, PreviousManifest(plan));
+            // Their lines move above the managed block; show them as kept, not as removed and added again.
+            return merged.AsSpan().SequenceEqual(file.Existing) ? null : UnifiedDiff(file.RelativePath, file.Existing, merged, showMovesAsKept: true);
+        }
+        return file.UnifiedDiff;
+    }
+
     /// <summary>Restores the folder's last backup (undo the last save).</summary>
     public static void RestoreLastBackup(string outputFolder) => PatchOutputTransaction.Restore(outputFolder, _ => { });
 
@@ -405,11 +422,19 @@ public static class BuildGenerator
     // ------------------------------------------------------------------ diffs
 
     /// <summary>Unified diff (3 lines of context) between two text files.</summary>
-    public static string UnifiedDiff(string name, byte[]? before, byte[] after)
+    /// <param name="showMovesAsKept">A non-blank line that is removed in one place and added in another is shown once, unchanged, where it ends up.</param>
+    public static string UnifiedDiff(string name, byte[]? before, byte[] after, bool showMovesAsKept = false)
     {
         var a = before is null ? [] : SplitLines(Encoding.UTF8.GetString(before));
         var b = SplitLines(Encoding.UTF8.GetString(after));
         var ops = DiffOps(a, b);
+        if (showMovesAsKept)
+        {
+            var added = ops.Where(o => o.Kind == '+' && o.Line.Trim().Length > 0).Select(o => o.Line).ToHashSet(StringComparer.Ordinal);
+            var moved = ops.Where(o => o.Kind == '-' && added.Contains(o.Line)).Select(o => o.Line).ToHashSet(StringComparer.Ordinal);
+            ops = ops.Where(o => !(o.Kind == '-' && moved.Contains(o.Line)))
+                .Select(o => o.Kind == '+' && moved.Contains(o.Line) ? (' ', o.Line) : o).ToList();
+        }
         var builder = new StringBuilder();
         builder.Append("--- ").Append(before is null ? "/dev/null" : "a/" + name).Append('\n').Append("+++ b/").Append(name).Append('\n');
         const int context = 3;

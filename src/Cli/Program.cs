@@ -336,7 +336,8 @@ public static class Program
         foreach (var file in plan.Files.Where(f => f.Change != Builds.FileChangeKind.Unchanged))
         {
             output.WriteLine($"  {file.Change}: {file.RelativePath}{(file.HandEdited ? " (changed by hand)" : "")}");
-            if (file.UnifiedDiff is { Length: > 0 } diff) foreach (var line in diff.Split('\n', StringSplitOptions.RemoveEmptyEntries)) output.WriteLine("    " + line);
+            var shown = file.HandEdited ? Builds.BuildGenerator.DiffFor(plan, file, choice.Value) : file.UnifiedDiff;
+            if (shown is { Length: > 0 } diff) foreach (var line in diff.Split('\n', StringSplitOptions.RemoveEmptyEntries)) output.WriteLine("    " + line);
             foreach (var record in file.RecordSummary) output.WriteLine("    " + record);
         }
         if (!plan.Check.CanSave) { error.WriteLine("sspg generate: fix the blocking problems first; nothing was written."); return Failure; }

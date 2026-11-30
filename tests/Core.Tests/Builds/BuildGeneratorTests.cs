@@ -123,6 +123,13 @@ public sealed class BuildGeneratorTests
         var ini = plan.Files.Single(f => f.IsIni);
         Assert.True(ini.HandEdited);
         Assert.Contains("+Outfit = ", ini.UnifiedDiff);
+        // The preview matches the choice: merge keeps their lines, overwrite removes them, keep changes nothing.
+        var mergeDiff = BuildGenerator.DiffFor(plan, ini, HandEditChoice.Merge)!;
+        Assert.DoesNotContain("-" + mine, mergeDiff);
+        Assert.DoesNotContain("-; my own note", mergeDiff);
+        Assert.Contains(" " + mine, mergeDiff); // it moves above the managed block and is shown as kept
+        Assert.Contains("-" + mine, BuildGenerator.DiffFor(plan, ini, HandEditChoice.Overwrite));
+        Assert.Null(BuildGenerator.DiffFor(plan, ini, HandEditChoice.KeepTheirs));
         BuildGenerator.Apply(plan, HandEditChoice.Merge);
 
         var merged = File.ReadAllText(iniPath);

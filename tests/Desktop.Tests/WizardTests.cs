@@ -266,6 +266,12 @@ public sealed class WizardTests
         Assert.Equal(3, repatch.Choices.Count);
         Assert.Equal(HandEditChoice.Merge, repatch.Selected.Value);
         Assert.Contains("my own note", repatch.Differences);
+        Assert.DoesNotContain("-; my own note", repatch.Differences);
+        repatch.Choose(HandEditChoice.Overwrite);
+        Assert.Contains("-; my own note", repatch.Differences);
+        repatch.Choose(HandEditChoice.KeepTheirs);
+        Assert.Contains("stays exactly as it is", repatch.Differences);
+        repatch.Choose(HandEditChoice.Merge);
         repatch.ToggleDifferencesCommand.Execute(null);
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None); // Enter = Continue
         await saving; Pump();
