@@ -49,6 +49,9 @@ public static class Program
           sspg discover [--path <Data, game or MO2 folder>] [--json]
           sspg check --distr <folder> [--spid 7.3|7.2|6.x] [--order AtoZ|ZtoA]
           sspg simulate --distr <folder> --actors <actors.json> [--spid ...] [--order ...] [--json <result.json>]
+          sspg simulate (--demo <demo folder> | --setup <number|best> | --data <Data folder>) [--distr <extra folder>]
+                        [--who <name, EditorID or group>] [--spid ...] [--order ...] [--json <result.json>]
+                        (people and the mods' own _DISTR.ini files come from a scan; --distr adds your files)
           sspg demo --out <folder>     (creates a synthetic test game, then scans and classifies it)
           sspg generate (--setup <number|best> | --data <Data folder> [--plugins <plugins.txt>] | --demo <demo folder>)
                         --build <file.sspgbuild.json> --out <output folder> [--dry-run] [--hand-edits merge|keep|overwrite]
@@ -192,14 +195,37 @@ public static class Program
 
     private static int Simulate(CommandLine options, TextWriter output, TextWriter error)
     {
-        if (DistrFolder(options, "simulate", error) is not { } folder || SpidSettings(options, "simulate", error) is not { } settings) return Usage;
-        if (options.Get("actors") is not { Length: > 0 } actorsArgument) { error.WriteLine("sspg simulate: --actors <actors.json> is required."); return Usage; }
-        var actorsPath = Path.GetFullPath(actorsArgument);
-        if (!File.Exists(actorsPath)) { error.WriteLine("sspg simulate: actor file not found: " + actorsPath); return Failure; }
-        SpidActorJson.Loaded loaded;
-        try { loaded = SpidActorJson.Load(File.ReadAllText(actorsPath)); }
-        catch (JsonException ex) { error.WriteLine("sspg simulate: the actor file is not valid JSON: " + ex.Message); return Failure; }
-        var simulation = new SpidSimulator(settings, loaded.Resolver, loaded.CanWear).Simulate(SpidFiles.Read(folder, settings), loaded.Actors);
+        if (SpidSettings(options, "simulate", error) is not { } settings) return Usage;
+        var fromScan = options.Has("demo") || options.Has("setup") || options.Has("data");
+        string? folder = null;
+        if (!fromScan || options.Has("distr"))
+            if (DistrFolder(options, "simulate", error) is { } distr) folder = distr; else return Usage;
+        SpidSimulation simulation;
+        if (fromScan)
+        {
+            // People from a scan of the game, with every outfit of the loaded mods known by name.
+            if (Environment(options, "simulate", error, null) is not { } environment) return Usage;
+            var outfits = environment.LoadOrder.SelectMany(m => m.Outfits)
+                .Select(o => (new Assignments.FormRefData(o.FormKey.ModKey.FileName, o.FormKey.ID, o.EditorID ?? "", o.EditorID ?? ""), SpidFormKind.Outfit));
+            var world = new Assignments.NpcSpidWorld(environment.Npcs, outfits);
+            IEnumerable<Assignments.NpcSpidActor> actors = world.Actors.Where(a => a.Record.IsHumanoid);
+            if (options.Get("who") is { Length: > 0 } who)
+                actors = actors.Where(a => a.Record.Name.Contains(who, StringComparison.OrdinalIgnoreCase) || a.Record.EditorId.Contains(who, StringComparison.OrdinalIgnoreCase)
+                    || a.Record.CategoryId.Contains(who, StringComparison.OrdinalIgnoreCase)
+                    || TaxonomyTree.Default.Find(a.Record.CategoryId)?.DisplayName.Contains(who, StringComparison.OrdinalIgnoreCase) == true);
+            var files = environment.OtherDistrFiles.Concat(folder is null ? [] : SpidFiles.Read(folder, settings)).ToList();
+            simulation = new SpidSimulator(settings, world.Resolver, environment.CanWear()).Simulate(files, actors.Cast<ISpidActor>().ToList());
+        }
+        else
+        {
+            if (options.Get("actors") is not { Length: > 0 } actorsArgument) { error.WriteLine("sspg simulate: --actors <actors.json>, or --demo / --setup / --data to read the people from a scan, is required."); return Usage; }
+            var actorsPath = Path.GetFullPath(actorsArgument);
+            if (!File.Exists(actorsPath)) { error.WriteLine("sspg simulate: actor file not found: " + actorsPath); return Failure; }
+            SpidActorJson.Loaded loaded;
+            try { loaded = SpidActorJson.Load(File.ReadAllText(actorsPath)); }
+            catch (JsonException ex) { error.WriteLine("sspg simulate: the actor file is not valid JSON: " + ex.Message); return Failure; }
+            simulation = new SpidSimulator(settings, loaded.Resolver, loaded.CanWear).Simulate(SpidFiles.Read(folder!, settings), loaded.Actors);
+        }
         foreach (var result in simulation.Actors)
         {
             output.WriteLine(SpidSimulator.ActorName(result.Actor) + ":");

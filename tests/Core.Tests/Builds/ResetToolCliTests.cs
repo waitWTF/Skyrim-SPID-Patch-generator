@@ -39,4 +39,21 @@ public sealed class ResetToolCliTests
         var findings = lines.Where(l => l.StartsWith("    - ", StringComparison.Ordinal)).ToList();
         Assert.Equal(findings.Count, findings.Distinct().Count());
     }
+
+    [Fact]
+    public void SimulateReadsThePeopleFromTheDemoAndMergesTheSameOutfit()
+    {
+        var root = TestEnvironment.NewFolder("cli-sim");
+        var file = Path.Combine(root, "b" + BuildStore.ExportExtension);
+        BuildStore.WriteExport(DemoBuildFixture.NewBuild(), file);
+        var output = Path.Combine(root, "out");
+        Assert.Equal(CliProgram.Ok, CliProgram.Run(["generate", "--demo", DemoBuildFixture.Game.Root, "--build", file, "--out", output], new StringWriter(), new StringWriter()));
+        var stdout = new StringWriter();
+        Assert.Equal(CliProgram.Ok, CliProgram.Run(["simulate", "--demo", DemoBuildFixture.Game.Root, "--distr", output, "--who", "archer"], stdout, new StringWriter()));
+        var first = stdout.ToString().Split('\n').Select(l => l.Trim()).SkipWhile(l => !l.EndsWith(':')).Skip(1).TakeWhile(l => l.Contains(" %  ")).ToList();
+        // 35 % from our rule + 6.25 % from the other mod's line for the same outfit: one outcome, not two.
+        Assert.Contains(first, l => l.StartsWith("41.25 %", StringComparison.Ordinal));
+        Assert.Contains(first, l => l.StartsWith("40 %", StringComparison.Ordinal));
+        Assert.Equal(3, first.Count);
+    }
 }

@@ -49,7 +49,7 @@ internal static class SmokeTest
         {
             Pump();
             using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException($"No frame for {name}.");
-            if (dir is not null) frame.Save(Path.Combine(dir, name + ".png"));
+            if (dir is not null) frame.Save(Path.Combine(dir, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             count++;
         }
 

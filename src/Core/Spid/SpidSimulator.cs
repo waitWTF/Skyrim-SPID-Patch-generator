@@ -202,7 +202,8 @@ public sealed class SpidSimulator(SpidOptions? options = null, IFormResolver? re
         }
 
         var outcomes = candidates.Where(c => c.WinProbability > 0)
-            .GroupBy(c => c.Line.Target.IdentityKey)
+            // One outfit named two ways (FormID in one file, EditorID in another) is one outcome.
+            .GroupBy(c => Resolver.Resolve(c.Line.Target)?.Identity.IdentityKey ?? c.Line.Target.IdentityKey)
             .Select(g => new SpidOutfitOutcome(g.First().Line.Target, Display(g.First().Line.Target), g.Sum(c => c.WinProbability), false,
                 g.Select(c => c.Line).ToList(), g.Any(c => c.Line.IsFinal)))
             .ToList();

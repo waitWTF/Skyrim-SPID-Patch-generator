@@ -56,7 +56,8 @@ public sealed class SessionBuildBridgeTests
             var rule = result.DressOf(key).Rules.First(r => r.FileName == result.FileName);
             Assert.Equal("Demo Build", rule.ProvidingMod);
             Assert.InRange(rule.WinProbability, 0.3999, 0.4001);
-            Assert.Equal("Demo Bandit Plate Outfit", result.DressOf(key).MostLikely.Name);
+            // 35 % Patched Leathers from the build plus 6.25 % from the Bandit mod's own line for the same outfit: 41.25 % beats 40 %.
+            Assert.Equal("Demo Bandit Leather Outfit", result.DressOf(key).MostLikely.Name);
             // The open session is unchanged: nothing is saved yet.
             Assert.DoesNotContain(session.Find(key)!.Dress.Rules, r => r.FileName == result.FileName);
         }

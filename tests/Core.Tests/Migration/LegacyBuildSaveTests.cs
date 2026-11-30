@@ -33,7 +33,7 @@ public sealed class LegacyBuildSaveTests
     {
         var build = Migrated(out var output);
         var view = BuildEnvironmentLoader.DemoView(DemoBuildFixture.Game.Root);
-        var scan = BuildEnvironmentLoader.LegacyScan(view);
+        var scan = BuildEnvironmentLoader.LegacyScan(view, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEmpty(LegacyBuildGenerator.Configurations(build, scan, out _));
         LegacyBuildGenerator.Generate(build, scan, folders: GameFolders.From(view));
         Assert.True(File.Exists(Path.Combine(output, PatchGenerator.OutputIniName)));

@@ -179,7 +179,7 @@ public static partial class AssignmentCompiler
     /// <summary>Armour/race pairs that are known to show nothing (for the reset tool's report).</summary>
     public static IReadOnlyList<WearableDistributor.ResetTool.RaceInvalidArmorEntry> RaceInvalidArmor(BuildCheckReport report) => report.Items
         .Where(i => i.Safety?.Rule == SafetyRules.RaceNotCovered)
-        .Select(i => (Armor: FormKey.TryFactory(i.Safety!.Id[(i.Safety.Id.IndexOf(':') + 1)..], out var key) ? key : FormKey.Null,
+        .Select(i => (Armor: FormKey.TryFactory(i.Safety!.Id.AsSpan(i.Safety.Id.IndexOf(':') + 1), out var key) ? key : FormKey.Null,
             Races: i.Safety.AutoFixes.Where(f => f.Kind == AutoFixKind.ExcludeRaces).SelectMany(f => f.Races).ToList()))
         .Where(x => !x.Armor.IsNull && x.Races.Count > 0)
         .GroupBy(x => x.Armor).Select(g => new WearableDistributor.ResetTool.RaceInvalidArmorEntry(g.Key, g.SelectMany(x => x.Races).Distinct().ToList()))
