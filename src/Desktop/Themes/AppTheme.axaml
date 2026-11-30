@@ -137,6 +137,7 @@
     <Setter Property="AcceptsReturn" Value="True" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>
   <Style Selector="TextBlock.page-title">
     <Setter Property="FontSize" Value="{DynamicResource FontSizePageTitle}" />
