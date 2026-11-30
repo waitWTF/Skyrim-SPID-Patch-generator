@@ -100,7 +100,7 @@ The checks read your plugins and meshes; they cannot see inside every mesh or pr
 
 ## Inventory reset tool
 
-People you have already met keep the clothes they had. The optional reset tool (turned on per build) adds a lesser power, **Refresh outfits nearby**, plus a console command. It removes only armour from the outfit mods the build hands out, re-applies the outfit, skips the player, followers, quest characters, children and essential NPCs, and writes a short report of anyone left without body armour.
+People you have already met keep the clothes they had. The optional reset tool (turn on **Include the “refresh outfits” tool** for a build on the Builds page, or pass `--reset-tool` to `sspg generate`) adds a lesser power, **Refresh outfits nearby**, plus a console command. It removes only armour from the outfit mods the build hands out, re-applies the outfit, skips the player, followers, quest characters, children and essential NPCs, and writes a short report of anyone left without body armour.
 
 - Needs **SKSE**, **Address Library** and **powerofthree's Papyrus Extender**.
 - Its scripts **must be compiled on Windows** with the Creation Kit's Papyrus compiler. **Nightly builds may not include the compiled scripts**; the app then tells you the tool is unavailable. Details: [`papyrus/README.md`](papyrus/README.md).

@@ -469,4 +469,29 @@ public sealed class WizardTests
         vm.Workspace.Undo(); Pump();
         Assert.True(vm.Workspace.Builds.Single(b => b.Id == legacy.Id).IsLegacy);
     }
+
+    [AvaloniaFact]
+    public async Task The_refresh_tool_toggle_adds_the_plugin_and_explains_the_Windows_compile()
+    {
+        var (window, vm, folder) = await OpenDemo();
+        var editor = NewRule(vm, "townsfolk.miners");
+        editor.SetAlways(editor.AlwaysPicker.Items.First(r => r.Form?.EditorId == "DemoRangerOutfit").Form);
+        editor.GoTo(RuleEditorViewModel.CheckStep);
+        await editor.CheckNowAsync();
+        await editor.SaveAsync(); Pump();
+
+        vm.Navigate("builds"); Pump();
+        var toggle = window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "ResetToolToggle");
+        Assert.False(toggle.IsChecked);
+        toggle.IsChecked = true; Pump();
+        Assert.True(vm.Workspace.Active.IncludeResetTool);
+
+        await vm.CheckAndSaveAsync(); Pump();
+        var check = Assert.IsType<RuleEditorViewModel>(vm.CurrentPage);
+        await check.CheckNowAsync(); Pump();
+        Assert.Contains(check.GoodToKnow, n => n.Title == "The refresh tool's scripts are not included yet" && n.Messages.Single().Contains("compiled on Windows"));
+        Assert.True(check.CanSave);
+        await check.SaveAsync(); Pump();
+        Assert.Single(Directory.GetFiles(Path.Combine(folder, "out"), "*.esp"));
+    }
 }

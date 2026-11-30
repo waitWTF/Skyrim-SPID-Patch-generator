@@ -60,6 +60,13 @@
                       AutomationProperties.Name="{l:Tr 'My rules win over other mods’ outfit rules'}" />
             <TextBlock Classes="caption" Text="{Binding WinsHelp}" />
           </StackPanel>
+          <StackPanel Spacing="{DynamicResource SpaceXs}" IsVisible="{Binding !IsLegacy}">
+            <CheckBox Name="ResetToolToggle" IsChecked="{Binding IncludeResetTool}"
+                      AutomationProperties.Name="{l:Tr 'Include the refresh outfits tool (needs SKSE and powerofthree’s Papyrus Extender)'}">
+              <TextBlock Text="{l:Tr 'Include the “refresh outfits” tool (needs SKSE and powerofthree’s Papyrus Extender)'}" TextWrapping="Wrap" />
+            </CheckBox>
+            <TextBlock Classes="caption" Text="{Binding ResetToolHelp}" />
+          </StackPanel>
           <WrapPanel IsVisible="{Binding HasSeveralBuilds}">
             <TextBlock Text="{l:Tr 'When two builds dress the same people:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
             <ComboBox ItemsSource="{Binding WinnerChoices}" SelectedItem="{Binding Winner}" MinWidth="180" Margin="0,0,8,4"

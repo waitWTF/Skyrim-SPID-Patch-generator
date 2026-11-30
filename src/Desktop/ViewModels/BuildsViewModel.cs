@@ -107,7 +107,7 @@ public sealed partial class BuildsViewModel : PageViewModel
             var setup = workspace.Host.Session.ResolvedSetup;
             Profiles = setup?.IsMo2 == true ? setup.Mo2Profiles : [];
             SelectedProfile = Selected?.Build.Mo2ProfileLink?.Profile;
-            OnPropertyChanged(nameof(HasSeveralBuilds)); OnPropertyChanged(nameof(HasProfiles)); OnPropertyChanged(nameof(WinsOverOtherMods));
+            OnPropertyChanged(nameof(HasSeveralBuilds)); OnPropertyChanged(nameof(HasProfiles)); OnPropertyChanged(nameof(WinsOverOtherMods)); OnPropertyChanged(nameof(IncludeResetTool));
         }
         finally { refreshing = false; }
     }
@@ -123,11 +123,24 @@ public sealed partial class BuildsViewModel : PageViewModel
         }
     }
 
+    /// <summary>"Include the 'refresh outfits' tool" (off by default): adds the reset power to the build's plugin.</summary>
+    public bool IncludeResetTool
+    {
+        get => Selected?.Build.IncludeResetTool ?? false;
+        set
+        {
+            if (Selected is not { } row || row.Build.IncludeResetTool == value) return;
+            workspace.Edit(row.Build, value ? Loc.T("Refresh tool added") : Loc.T("Refresh tool removed"), b => b.IncludeResetTool = value);
+        }
+    }
+
+    public string ResetToolHelp => Loc.T("Adds a power, \"Refresh outfits nearby\", that dresses people you have already met in their new outfit. Needs SKSE and powerofthree's Papyrus Extender. The build then always comes with a small plugin.");
+
     public string WinsHelp => Loc.T("When another mod also gives these people an outfit, yours is used. Changing this gives the build's files new names the next time you save.");
 
     partial void OnSelectedChanged(BuildRow? value)
     {
-        OnPropertyChanged(nameof(WinsOverOtherMods));
+        OnPropertyChanged(nameof(WinsOverOtherMods)); OnPropertyChanged(nameof(IncludeResetTool));
         if (refreshing) return;
         refreshing = true;
         try { SelectedProfile = value?.Build.Mo2ProfileLink?.Profile; } finally { refreshing = false; }

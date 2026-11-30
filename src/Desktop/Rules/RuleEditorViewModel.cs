@@ -632,8 +632,13 @@ public sealed partial class RuleEditorViewModel : PageViewModel
             PlainSummary = summary;
             Fill(newReport);
             if (planError is not null) CheckError = planError;
+            if (newPlan is { NeedsWindowsCompile: true })
+                GoodToKnow = GoodToKnow.Append(new NoticeItem(NoticeSeverity.Fyi, Loc.T("The refresh tool's scripts are not included yet"),
+                    [Loc.T("The \"refresh outfits\" tool's scripts must be compiled on Windows first. Its records are saved now, so everything else works; the power does nothing until the compiled scripts are added.")],
+                    [], Loc.T(BuildGenerator.WindowsCompileNote))).ToList();
             if (copy.IsLegacy) await CheckLegacyAsync(copy, version);
             if (version != checkVersion) return;
+            UpdateCounts();
             PeopleDiffText = copy.IsLegacy ? LegacySummary() : newPlan is null ? "" : newPlan.People.Text + RenameNote(newPlan);
             FileChangesText = newPlan is null ? "" : FileChanges(newPlan);
             CompiledLinesText = Lines(newReport.Compiled, Rule?.Id);
@@ -731,13 +736,16 @@ public sealed partial class RuleEditorViewModel : PageViewModel
         ShouldFix = items.Where(i => i.Group == CheckGroup.ShouldFix).Select(ToNotice).ToList();
         GoodToKnow = items.Where(i => i.Group == CheckGroup.FYI).Select(ToNotice).ToList();
         IgnoredItems = items.Where(i => i.Group == CheckGroup.Ignored).Select(ToNotice).ToList();
-        CheckCountsText = Loc.F($"Must fix ({MustFix.Count}) · Should fix ({ShouldFix.Count}) · Good to know ({GoodToKnow.Count}) · Ignored ({IgnoredItems.Count})");
+        UpdateCounts();
         IgnoredCountText = Loc.F($"{IgnoredItems.Count} ignored");
         var people = Rule is null ? checkReport.Compiled.Assignments.SelectMany(a => a.Target.Keys).Distinct().Count() : MatchCount;
         AllClearText = MustFix.Count + ShouldFix.Count == 0
             ? Loc.F($"Looks good. {people} people will get new clothes. Nothing else in your game changes. You can undo this any time by turning off this build.")
             : "";
     }
+
+    private void UpdateCounts() =>
+        CheckCountsText = Loc.F($"Must fix ({MustFix.Count}) · Should fix ({ShouldFix.Count}) · Good to know ({GoodToKnow.Count}) · Ignored ({IgnoredItems.Count})");
 
     [RelayCommand] private void GoTo(object? step) { if (step is int index) GoTo(index); }
 

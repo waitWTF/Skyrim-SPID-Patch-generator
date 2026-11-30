@@ -52,6 +52,7 @@ public static class Program
           sspg demo --out <folder>     (creates a synthetic test game, then scans and classifies it)
           sspg generate (--setup <number|best> | --data <Data folder> [--plugins <plugins.txt>] | --demo <demo folder>)
                         --build <file.sspgbuild.json> --out <output folder> [--dry-run] [--hand-edits merge|keep|overwrite]
+                        [--reset-tool]  (adds the "refresh outfits" power; needs SKSE and powerofthree's Papyrus Extender)
           sspg demo-build --demo <demo folder> --out <file.sspgbuild.json>
 
         """;
@@ -312,6 +313,7 @@ public static class Program
         if (!File.Exists(buildFile)) { error.WriteLine("sspg generate: build file not found: " + Path.GetFullPath(buildFile)); return Failure; }
         var build = Builds.BuildStore.ReadExport(buildFile);
         build.OutputFolder = outFolder;
+        if (options.Has("reset-tool")) build.IncludeResetTool = options.Get("reset-tool") is not ("false" or "no" or "off");
         if (build.IsLegacy) return GenerateLegacy(build, options, output, error);
         // Quick refusal from the markers on disk; Plan checks again with the setup's own folders.
         if (Builds.OutputFolderGuard.Check(outFolder, null, build.Name) is { } refused) { error.WriteLine("sspg generate: " + Builds.OutputFolderGuard.Explain(refused)); return Failure; }
@@ -396,7 +398,7 @@ public sealed class CommandLine
     public bool Has(string name) => values.ContainsKey(name);
 
     /// <summary>Options that may appear without a value.</summary>
-    private static readonly HashSet<string> Flags = new(["json", "dry-run"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> Flags = new(["json", "dry-run", "reset-tool"], StringComparer.OrdinalIgnoreCase);
 
     public static CommandLine Parse(IEnumerable<string> arguments)
     {
