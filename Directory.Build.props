@@ -9,5 +9,10 @@
     <AssemblyVersion>0.5.0.0</AssemblyVersion>
     <FileVersion>0.5.0.0</FileVersion>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- Windows file details (Properties → Details). Plain metadata helps antivirus and SmartScreen reputation. -->
+    <Company>waitWTF</Company>
+    <Authors>waitWTF</Authors>
+    <Description>Skyrim SPID Patch Generator: dresses Skyrim NPCs through SPID outfit rules.</Description>
+    <Copyright>Copyright (c) 2026 waitWTF</Copyright>
   </PropertyGroup>
 </Project>
