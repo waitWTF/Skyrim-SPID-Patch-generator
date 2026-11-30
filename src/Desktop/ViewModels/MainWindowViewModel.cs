@@ -94,7 +94,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IShellAction
         {
             if (await Workspace.EnvironmentAsync(build) is null || version != simulationVersion) return;
             var session = Host.Session;
-            var simulation = await Task.Run(() => session.Simulate(build));
+            var simulation = await Workspace.RunWithEnvironmentAsync(() => session.Simulate(build));
             if (version == simulationVersion) People.SetSimulation(simulation);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)

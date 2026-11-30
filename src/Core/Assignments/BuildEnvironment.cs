@@ -12,6 +12,7 @@ namespace WearableDistributor.Assignments;
 /// Everything about the current game set-up that compiling, checking and generating a build needs:
 /// the NPC database, the loaded plugins (for outfit safety and pick lists), the other mods' <c>_DISTR.ini</c> files
 /// and the load-order fingerprint. Plugins are optional: without them, safety checks are skipped and say so.
+/// Not thread-safe: it fills its caches as it goes, so use one instance from one thread at a time.
 /// </summary>
 public sealed class BuildEnvironment
 {

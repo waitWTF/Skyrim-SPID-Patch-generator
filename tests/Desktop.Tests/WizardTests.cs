@@ -51,17 +51,12 @@ public sealed class WizardTests
 
     private static void Pump() { for (var i = 0; i < 4; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); } }
 
+    /// <summary>Runs a pending (debounced) check now and waits until the newest check has filled Check &amp; save.</summary>
     private static async Task Settle(RuleEditorViewModel editor)
     {
-        // A debounced background check can supersede ours (it then returns early), so wait until
-        // no check is running and a result is in.
-        for (var attempt = 0; attempt < 100; attempt++)
-        {
-            await editor.CheckNowAsync();
-            Pump();
-            if (!editor.IsChecking && (editor.PlainSummary.Length > 0 || editor.CheckError is not null)) return;
-            await Task.Delay(20);
-        }
+        await editor.WhenCheckedAsync();
+        Pump();
+        Assert.False(editor.IsChecking);
     }
 
     private static RuleEditorViewModel NewRule(MainWindowViewModel vm, params string[] groups)
@@ -493,5 +488,24 @@ public sealed class WizardTests
         Assert.True(check.CanSave);
         await check.SaveAsync(); Pump();
         Assert.Single(Directory.GetFiles(Path.Combine(folder, "out"), "*.esp"));
+    }
+
+    [AvaloniaFact]
+    public async Task Overlapping_checks_and_simulations_always_leave_a_filled_result()
+    {
+        var (_, vm, _) = await OpenDemo();
+        var editor = NewRule(vm, "townsfolk.farmers", "townsfolk.hunters");
+        editor.SetAlways(editor.AlwaysPicker.Items.First(r => r.Form?.EditorId == "DemoRangerOutfit").Form);
+        editor.GoTo(RuleEditorViewModel.CheckStep);
+        // Several checks, People simulations and a debounced check race each other on the one build environment.
+        var running = new List<Task>();
+        for (var i = 0; i < 6; i++) { running.Add(editor.CheckNowAsync()); running.Add(vm.SimulateAsync()); }
+        editor.RequestCheck(immediate: false);
+        await Task.WhenAll(running);
+        await editor.WhenCheckedAsync(); Pump();
+        Assert.True(editor.CheckError is null, editor.CheckError);
+        Assert.Contains("Demo Ranger Outfit", editor.PlainSummary);
+        Assert.True(editor.LatestCheck.IsCompleted);
+        Assert.False(editor.IsChecking);
     }
 }

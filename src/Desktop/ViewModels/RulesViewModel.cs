@@ -172,7 +172,7 @@ public sealed partial class RulesViewModel : PageViewModel
         {
             var environment = await workspace.EnvironmentAsync(build);
             if (environment is null || version != suggestionVersion) { if (environment is null) Suggestions = []; return; }
-            var report = await Task.Run(() => AssignmentCompiler.CheckBuild(build, environment));
+            var report = await workspace.RunWithEnvironmentAsync(() => AssignmentCompiler.CheckBuild(build, environment));
             if (version != suggestionVersion) return;
             var optimizer = report.Items.Where(i => (i.Optimizer is not null || i.Overlap is not null) && i.Group != CheckGroup.Ignored).DistinctBy(i => i.Message).ToList();
             Suggestions = optimizer.Select(i => new NoticeItem(Controls.NoticeSeverity.Fyi, RuleEditorViewModel.PlainMessage(i, workspace.Builds), [],

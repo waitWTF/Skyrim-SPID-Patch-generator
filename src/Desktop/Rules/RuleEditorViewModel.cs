@@ -613,10 +613,34 @@ public sealed partial class RuleEditorViewModel : PageViewModel
         else checkTimer.Start();
     }
 
-    /// <summary>Compiles, checks and plans the draft (in the background), then fills the Check &amp; save step.</summary>
+    private Task latestCheck = Task.CompletedTask;
+
+    /// <summary>The newest check. A check that a newer one replaces returns early; its callers wait for this one instead.</summary>
+    public Task LatestCheck => latestCheck;
+
+    /// <summary>
+    /// Compiles, checks and plans the draft (in the background), then fills the Check &amp; save step. Returns when the
+    /// newest check has filled the step, even when this call was replaced by a later one (debounce, a fix, a new folder).
+    /// </summary>
     public async Task CheckNowAsync()
     {
-        var version = ++checkVersion;
+        checkTimer.Stop();
+        var mine = RunCheckAsync(++checkVersion);
+        latestCheck = mine;
+        await mine;
+        await WaitForLatestAsync(mine);
+    }
+
+    /// <summary>Runs a check that is waiting for the typing pause now, then waits for the newest check.</summary>
+    public Task WhenCheckedAsync() => checkTimer.IsEnabled ? CheckNowAsync() : WaitForLatestAsync(null);
+
+    private async Task WaitForLatestAsync(Task? done)
+    {
+        while (latestCheck != done) { done = latestCheck; await done; }
+    }
+
+    private async Task RunCheckAsync(int version)
+    {
         IsChecking = true; CheckError = null;
         try
         {
@@ -625,7 +649,9 @@ public sealed partial class RuleEditorViewModel : PageViewModel
             if (environment is null) { CheckError = Loc.T("Scan your mods first, so the check knows who is in your game."); return; }
             if (Rule is not null) Rule.Name = RuleName.Trim().Length > 0 ? RuleName.Trim() : SuggestedName();
             var copy = BuildWorkspace.Copy(Draft);
-            var (newReport, newPlan, planError, summary) = await Task.Run(() => Evaluate(copy, environment, Rule?.Id));
+            var ruleId = Rule?.Id;
+            // One build environment serves every page; it is used by one background task at a time (it caches as it goes).
+            var (newReport, newPlan, planError, summary) = await workspace.RunWithEnvironmentAsync(() => Evaluate(copy, environment, ruleId));
             if (version != checkVersion) { Discard(newPlan); return; }
             Discard(plan);
             report = newReport; plan = newPlan;
@@ -645,7 +671,7 @@ public sealed partial class RuleEditorViewModel : PageViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
         {
-            CheckError = Loc.F($"The check could not finish: {e.Message}");
+            if (version == checkVersion) CheckError = Loc.F($"The check could not finish: {e.Message}");
         }
         finally
         {
@@ -913,7 +939,7 @@ public sealed partial class RuleEditorViewModel : PageViewModel
             }
             else
             {
-                var finalPlan = await Task.Run(() => BuildGenerator.Plan(final, environment));
+                var finalPlan = await workspace.RunWithEnvironmentAsync(() => BuildGenerator.Plan(final, environment));
                 var choice = HandEditChoice.Merge;
                 if (finalPlan.HandEdited.Count > 0)
                 {

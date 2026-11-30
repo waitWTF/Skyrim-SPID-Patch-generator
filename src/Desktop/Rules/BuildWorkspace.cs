@@ -342,6 +342,20 @@ public sealed partial class BuildWorkspace : ObservableObject
         return await pending;
     }
 
+    private readonly SemaphoreSlim environmentGate = new(1, 1);
+
+    /// <summary>
+    /// Runs <paramref name="work"/> on a background thread while no other page uses the build environment. The
+    /// environment (and the session's simulator behind it) caches outfits and wear checks in plain dictionaries, so
+    /// the rule check, the Rules suggestions and the People simulation must not use it at the same time.
+    /// </summary>
+    public async Task<T> RunWithEnvironmentAsync<T>(Func<T> work)
+    {
+        await environmentGate.WaitAsync().ConfigureAwait(false);
+        try { return await Task.Run(work).ConfigureAwait(false); }
+        finally { environmentGate.Release(); }
+    }
+
     /// <summary>People a target reaches, from the open session's people (with the user's group corrections).</summary>
     public ResolvedTarget? Resolve(TargetSpec spec) =>
         host.Session.Database is { } database ? TargetResolver.Resolve(AssignmentCompiler.EffectiveTarget(new Assignment { Who = spec }), database) : null;
