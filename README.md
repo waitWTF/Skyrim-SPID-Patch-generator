@@ -140,6 +140,7 @@ The test builds include a headless command line, `sspg` (`sspg.exe` on Windows).
 | `sspg demo-build --demo <demo> --out <file.sspgbuild.json>` | Writes the example build (Farmers & Hunters always; bandit archers 40/35/25). |
 | `sspg check --distr <folder> [--spid 7.3\|7.2\|6.x] [--order AtoZ\|ZtoA]` | Parses every `_DISTR.ini` and lists unreachable, duplicate and risky lines. |
 | `sspg simulate --distr <folder> --actors <actors.json> [--json <file>]` | Shows, per actor, which line most likely wins and with what probability. |
+| `sspg simulate --demo <folder> \| --setup best \| --data <Data> [--distr <your output>] [--who archer]` | The same for the people of a scanned game (no actors file needed); the mods' own `_DISTR.ini` files are included. |
 | `sspg generate (--setup <n> \| --data <Data> \| --demo <demo>) --build <file> --out <folder> [--dry-run] [--hand-edits merge\|keep\|overwrite]` | Checks a build and writes (or previews) its mod folder. |
 
 ### How rules become SPID lines

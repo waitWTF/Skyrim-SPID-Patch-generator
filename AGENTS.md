@@ -108,6 +108,7 @@ The demo is a deterministic, fully synthetic MO2-like setup (`src/Core/Demo/Demo
   sspg demo-build --demo /tmp/sspg-demo --out /tmp/demo.sspgbuild.json   # example build
   sspg generate --demo /tmp/sspg-demo --build /tmp/demo.sspgbuild.json --out /tmp/demo-out --dry-run
   sspg check --distr /tmp/demo-out
+  sspg simulate --demo /tmp/sspg-demo --distr /tmp/demo-out --who archer   # who wears what, from the scan
   ```
 - **In tests:** `DemoGameGenerator.Create(dir)` returns a `DemoGame` with the expected category per NPC (`Expected`), the plugin → mod map and the DISTR files. `DemoBuildFactory.Create(environment)` gives the example build (Farmers & Hunters always wear the Ranger outfit; bandit archers 40 Scrap Plate / 35 Patched Leathers / 25 keep).
 - When you add a feature, add the case to the demo if a novice should be able to see it there.
