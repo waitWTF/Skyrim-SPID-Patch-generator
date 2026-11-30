@@ -29,9 +29,9 @@
       <c:EmptyState IsVisible="{Binding Host.IsEmpty}" Title="{Binding EmptyTitle}" Text="{Binding EmptyText}"
                     ActionText="{Binding EmptyAction}" Command="{Binding ScanCommand}" />
 
-      <Grid ColumnDefinitions="240,*,340" IsVisible="{Binding Host.IsReady}">
+      <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding Host.IsReady}">
         <!-- Outfit mods -->
-        <c:Card Padding="10" Header="{l:Tr 'Outfit mods'}" Margin="0,0,12,0">
+        <c:Card Padding="10" Header="{l:Tr 'Outfit mods'}" Margin="0,0,12,0" Width="{DynamicResource SideColumnWidth}">
           <ListBox Name="ModList" Classes="virtual-list" ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}"
                    AutomationProperties.Name="{l:Tr 'Outfit mods'}">
             <ListBox.ItemTemplate>
@@ -64,7 +64,7 @@
                      Background="Transparent" AutomationProperties.Name="{l:Tr 'Outfits'}">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:OutfitCard">
-                  <Grid ColumnDefinitions="Auto,Auto,*,Auto" AutomationProperties.Name="{Binding AccessibleName}" Margin="0,4">
+                  <Grid ColumnDefinitions="Auto,Auto,*" AutomationProperties.Name="{Binding AccessibleName}" Margin="0,4">
                     <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center" Margin="0,0,8,0" AutomationProperties.Name="{Binding CheckName}"
                               ToolTip.Tip="{l:Tr 'Choose this outfit to give it to people together with others'}" />
                     <!-- Picture placeholder (pictures come later) -->
@@ -75,16 +75,17 @@
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                       <TextBlock Classes="caption" Text="{Binding FromText}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="caption" Text="{Binding PiecesText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
-                      <Border Classes="raised" Padding="8,2" CornerRadius="10" HorizontalAlignment="Right">
-                        <TextBlock Classes="caption" Text="{Binding SexBadge}" />
-                      </Border>
-                      <Border Padding="8,2" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource WarningBrush}" HorizontalAlignment="Right"
-                              IsVisible="{Binding HasWarning}" ToolTip.Tip="{Binding WarningTip}">
-                        <TextBlock Classes="caption" Text="{Binding WarningChip}" Foreground="{DynamicResource WarningBrush}" />
-                      </Border>
+                      <TextBlock Classes="caption" Text="{Binding PiecesText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PiecesText}" />
+                      <!-- Badges under the name, so long outfit names keep the full width -->
+                      <WrapPanel Margin="0,2,0,0">
+                        <Border Classes="raised" Padding="8,2" CornerRadius="10" Margin="0,0,6,0">
+                          <TextBlock Classes="caption" Text="{Binding SexBadge}" />
+                        </Border>
+                        <Border Padding="8,2" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource WarningBrush}"
+                                IsVisible="{Binding HasWarning}" ToolTip.Tip="{Binding WarningTip}">
+                          <TextBlock Classes="caption" Text="{Binding WarningChip}" Foreground="{DynamicResource WarningBrush}" />
+                        </Border>
+                      </WrapPanel>
                     </StackPanel>
                   </Grid>
                 </DataTemplate>
@@ -96,11 +97,13 @@
         </DockPanel>
 
         <!-- Detail -->
-        <c:Card Grid.Column="2" Padding="16">
+        <c:Card Grid.Column="2" Padding="16" Width="{DynamicResource WideDetailColumnWidth}">
           <DockPanel>
-            <Button DockPanel.Dock="Bottom" Name="AssignButton" Content="{Binding PrimaryActionText}" Command="{Binding AssignCommand}"
+            <Button DockPanel.Dock="Bottom" Name="AssignButton" Command="{Binding AssignCommand}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,12,0,0"
-                    AutomationProperties.Name="{Binding PrimaryActionText}" />
+                    AutomationProperties.Name="{Binding PrimaryActionText}">
+              <TextBlock Text="{Binding PrimaryActionText}" TextWrapping="Wrap" TextAlignment="Center" />
+            </Button>
             <TextBlock DockPanel.Dock="Bottom" Classes="caption" Text="{Binding AssignHint}" TextWrapping="Wrap" IsVisible="{Binding !CanAssign}" Margin="0,8,0,0" />
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <StackPanel Spacing="{DynamicResource SpaceS}">

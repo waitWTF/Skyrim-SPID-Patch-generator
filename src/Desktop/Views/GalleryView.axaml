@@ -52,8 +52,8 @@
               </StackPanel>
               <TextBox PlaceholderText="{l:Tr 'Search people…'}" />
               <TabControl>
-                <TabItem Header="{l:Tr 'No outfit rule yet'}" />
-                <TabItem Header="{l:Tr 'Already dressed by a rule'}" />
+                <TabItem Header="{l:Tr 'No rule yet'}" />
+                <TabItem Header="{l:Tr 'Dressed by a rule'}" />
               </TabControl>
             </StackPanel>
           </c:Card>

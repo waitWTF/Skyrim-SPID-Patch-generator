@@ -36,16 +36,17 @@
           <DockPanel>
             <Border DockPanel.Dock="Left" Width="4" Background="{TemplateBinding Foreground}" />
             <StackPanel Margin="14" Spacing="{DynamicResource SpaceXs}">
-              <DockPanel>
-                <Canvas DockPanel.Dock="Left" Width="16" Height="16" Margin="0,2,8,0" VerticalAlignment="Top">
+              <!-- A long title moves below the severity word instead of being squeezed into a narrow column. -->
+              <WrapPanel>
+                <Canvas Width="16" Height="16" Margin="0,2,8,0" VerticalAlignment="Top">
                   <Path Name="IconShape" Fill="{TemplateBinding Foreground}" />
                   <Path Name="IconMark" Fill="{DynamicResource SurfaceBrush}" />
                 </Canvas>
-                <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding SeverityWord}" FontWeight="Bold"
+                <TextBlock Text="{TemplateBinding SeverityWord}" FontWeight="Bold" VerticalAlignment="Top"
                            Foreground="{TemplateBinding Foreground}" FontSize="{DynamicResource FontSizeNoticeTitle}" Margin="0,0,8,0" />
                 <TextBlock Text="{TemplateBinding Title}" FontWeight="SemiBold" TextWrapping="Wrap"
                            Foreground="{DynamicResource TextBrush}" FontSize="{DynamicResource FontSizeNoticeTitle}" />
-              </DockPanel>
+              </WrapPanel>
               <ItemsControl ItemsSource="{TemplateBinding Messages}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">

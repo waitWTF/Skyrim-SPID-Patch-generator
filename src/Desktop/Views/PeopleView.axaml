@@ -42,8 +42,8 @@
                     ActionText="{Binding EmptyAction}" Command="{Binding ScanCommand}" />
 
       <!-- Ready: groups · people · detail -->
-      <Grid ColumnDefinitions="240,*,300" IsVisible="{Binding Host.IsReady}">
-        <c:Card Padding="10" Header="{l:Tr 'Groups'}" Margin="0,0,12,0">
+      <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding Host.IsReady}">
+        <c:Card Padding="10" Header="{l:Tr 'Groups'}" Margin="0,0,12,0" Width="{DynamicResource SideColumnWidth}">
           <c:CategoryTree Name="GroupTree" DataContext="{Binding Groups}" />
         </c:Card>
 
@@ -52,7 +52,7 @@
             <TabStripItem Content="{Binding NotDressedTabText}" AutomationProperties.Name="{Binding NotDressedTabText}" />
             <TabStripItem Content="{Binding DressedTabText}" AutomationProperties.Name="{Binding DressedTabText}" />
           </TabStrip>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="1.4*,2.2*,1.2*,24" Margin="12,8,12,4">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="1.3*,1.7*,1.2*,24" Margin="12,8,12,4">
             <TextBlock Classes="caption" Text="{l:Tr 'Name'}" />
             <TextBlock Grid.Column="1" Classes="caption" Text="{l:Tr 'Group'}" />
             <TextBlock Grid.Column="2" Classes="caption" Text="{l:Tr 'From mod'}" />
@@ -63,19 +63,20 @@
                      AutomationProperties.Name="{l:Tr 'People'}" IsVisible="{Binding HasRows}">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:PersonRow">
-                  <Grid ColumnDefinitions="1.4*,2.2*,1.2*,24" AutomationProperties.Name="{Binding AccessibleName}" Background="Transparent">
-                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                  <Grid ColumnDefinitions="1.3*,1.7*,1.2*,24" AutomationProperties.Name="{Binding AccessibleName}" Background="Transparent">
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" ToolTip.Tip="{Binding Name}" />
                     <TextBlock Grid.Column="1" Text="{Binding GroupName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               IsVisible="{Binding !IsUncategorized}" Margin="0,0,8,0" />
-                    <Grid Grid.Column="1" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding IsUncategorized}" VerticalAlignment="Center"
+                               IsVisible="{Binding !IsUncategorized}" Margin="0,0,8,0" ToolTip.Tip="{Binding GroupName}" />
+                    <!-- Uncategorized: the suggestion and a one-click ✓; "Change" is in the panel on the right. -->
+                    <Grid Grid.Column="1" ColumnDefinitions="*,Auto" IsVisible="{Binding IsUncategorized}" VerticalAlignment="Center"
                           ClipToBounds="True" Margin="0,0,8,0" ToolTip.Tip="{Binding SuggestionText}">
                       <TextBlock Text="{Binding RowSuggestionText}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                      <Button Grid.Column="1" Classes="quiet" Content="{l:Tr '✓ Yes'}" Command="{Binding ConfirmCommand}" IsVisible="{Binding HasSuggestion}"
-                              Padding="5,0" Margin="4,0,0,0" AutomationProperties.Name="{l:Tr 'Yes, use the suggested group'}" />
-                      <Button Grid.Column="2" Classes="quiet" Content="{l:Tr 'Change'}" Command="{Binding ChangeCommand}" Padding="5,0" Margin="4,0,0,0"
-                              AutomationProperties.Name="{l:Tr 'Choose another group'}" />
+                      <Button Grid.Column="1" Classes="quiet" Content="✓" Command="{Binding ConfirmCommand}" IsVisible="{Binding HasSuggestion}"
+                              Padding="6,0" Margin="4,0,0,0" AutomationProperties.Name="{l:Tr 'Yes, use the suggested group'}"
+                              ToolTip.Tip="{l:Tr 'Yes, use the suggested group'}" />
                     </Grid>
-                    <TextBlock Grid.Column="2" Text="{Binding Mod}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Classes="muted" />
+                    <TextBlock Grid.Column="2" Text="{Binding Mod}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Classes="muted"
+                               ToolTip.Tip="{Binding Mod}" />
                     <TextBlock Grid.Column="3" Text="⚠" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" HorizontalAlignment="Center"
                                IsVisible="{Binding HasWarning}" ToolTip.Tip="{Binding WarningText}" />
                   </Grid>
@@ -88,11 +89,13 @@
         </DockPanel>
 
         <!-- Detail: one person or a group -->
-        <c:Card Grid.Column="2" Padding="16">
+        <c:Card Grid.Column="2" Padding="16" Width="{DynamicResource DetailColumnWidth}">
           <DockPanel>
-            <Button DockPanel.Dock="Bottom" Name="AssignButton" Content="{Binding PrimaryActionText}" Command="{Binding AssignCommand}"
+            <Button DockPanel.Dock="Bottom" Name="AssignButton" Command="{Binding AssignCommand}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,12,0,0"
-                    AutomationProperties.Name="{l:Tr 'Give these people an outfit'}" />
+                    AutomationProperties.Name="{l:Tr 'Give these people an outfit'}">
+              <TextBlock Text="{Binding PrimaryActionText}" TextWrapping="Wrap" TextAlignment="Center" />
+            </Button>
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <StackPanel Spacing="{DynamicResource SpaceS}">
                 <!-- "Change" chooser -->

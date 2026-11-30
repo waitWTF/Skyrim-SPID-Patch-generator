@@ -144,9 +144,9 @@ public sealed class SessionPagesTests
     {
         var (window, vm, _) = await OpenDemo();
         var people = vm.People;
-        Assert.StartsWith("No outfit rule yet (", people.NotDressedTabText);
+        Assert.StartsWith("No rule yet (", people.NotDressedTabText);
         people.SelectedTab = 1; Pump();
-        Assert.Matches(@"^Already dressed by a rule \(\d+\)$", people.DressedTabText);
+        Assert.Matches(@"^Dressed by a rule \(\d+\)$", people.DressedTabText);
         Assert.NotEmpty(people.Rows);
         Assert.All(people.Rows, r => Assert.True(r.Npc.Dress.IsDressedByRule));
         Assert.Contains(people.Rows, r => r.Npc.Dress.Rules.Any(rule => rule.Applies && rule.ProvidingMod == DemoGameGenerator.BanditMod));
@@ -336,5 +336,27 @@ public sealed class SessionPagesTests
         page.AssignCommand.Execute(null);
         Assert.Equal([page.Cards[2].Entry.Id], raised!.OutfitIds);
         Assert.Equal("Give this outfit to people… ▸", page.PrimaryActionText);
+    }
+
+    [AvaloniaFact]
+    public async Task At_150_percent_the_sub_tabs_stay_on_one_row_and_the_detail_panel_grows()
+    {
+        var (window, vm, _) = await OpenDemo();
+        vm.Navigate("people"); Pump();
+        double DetailWidth() => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AssignButton" && b.IsEffectivelyVisible)
+            .GetVisualAncestors().OfType<Card>().First().Bounds.Width;
+        var normal = DetailWidth();
+        try
+        {
+            Themes.FontScale.Apply(Avalonia.Application.Current, 1.5); Pump(); Pump();
+            Assert.True(DetailWidth() > normal);
+            var tabs = window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.TabStripItem>().Where(t => t.IsEffectivelyVisible).ToList();
+            Assert.Equal(2, tabs.Count);
+            Assert.Equal(tabs[0].Bounds.Y, tabs[1].Bounds.Y); // one row, not wrapped
+            // Rows carry only the one-click ✓; "Change" lives in the panel on the right.
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "PeopleList").GetVisualDescendants().OfType<Button>(),
+                b => b.Content as string == "Change");
+        }
+        finally { Themes.FontScale.Apply(Avalonia.Application.Current, 1.0); Pump(); }
     }
 }

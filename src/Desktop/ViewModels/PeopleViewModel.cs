@@ -101,7 +101,7 @@ public sealed partial class PeopleViewModel : PageViewModel
     [ObservableProperty] public partial FilterOption SelectedShow { get; set; }
     [ObservableProperty] public partial FilterOption SelectedSex { get; set; }
     [ObservableProperty] public partial NamedCharacterOption? SelectedNamed { get; set; }
-    /// <summary>0 = "No outfit rule yet", 1 = "Already dressed by a rule".</summary>
+    /// <summary>0 = "No rule yet", 1 = "Dressed by a rule".</summary>
     [ObservableProperty] public partial int SelectedTab { get; set; }
     [ObservableProperty] public partial string NotDressedTabText { get; private set; } = "";
     [ObservableProperty] public partial string DressedTabText { get; private set; } = "";
@@ -248,8 +248,8 @@ public sealed partial class PeopleViewModel : PageViewModel
         if (!ready) return;
         var matching = Filtered().ToList();
         var dressed = matching.Count(r => DressOf(r.Npc).IsDressedByRule);
-        NotDressedTabText = Loc.F($"No outfit rule yet ({(matching.Count - dressed).ToString("N0", Loc.Culture)})");
-        DressedTabText = Loc.F($"Already dressed by a rule ({dressed.ToString("N0", Loc.Culture)})");
+        NotDressedTabText = Loc.F($"No rule yet ({(matching.Count - dressed).ToString("N0", Loc.Culture)})");
+        DressedTabText = Loc.F($"Dressed by a rule ({dressed.ToString("N0", Loc.Culture)})");
         Rows = matching.Where(r => DressOf(r.Npc).IsDressedByRule == (SelectedTab == 1)).ToList();
         OnPropertyChanged(nameof(HasRows)); OnPropertyChanged(nameof(HasNoRows));
         selected = selected.Where(Rows.Contains).ToList();

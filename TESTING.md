@@ -53,7 +53,7 @@ Pretend you have never modded. Don't read the docs first. Note every word you do
 | 2.1 | Start the app (macOS: see README → Install for the Gatekeeper step). | The first screen asks "Where is your game?" and lists what it found plus **Try the demo – no game needed** and **Choose a folder myself…**. It says scanning changes nothing. |
 | 2.2 | Choose **Try the demo** and continue. | A progress bar "Reading your mods… n of m", then the main window. The header says "Demo game · no Skyrim needed". |
 | 2.3 | **People** → click **Townsfolk → Farmers**. | A list of farmers with their source mod. The right panel says what they wear now and which rules dress them. |
-| 2.4 | Click the tab **Already dressed by a rule**, pick a person. | The panel names the other mod's rule and the most likely result. |
+| 2.4 | Click the tab **Dressed by a rule**, pick a person. | The panel names the other mod's rule and the most likely result. |
 | 2.5 | Open **Uncategorized (from Demo Followers and Folk)**, pick a person with a suggestion, click **Yes**. | The person moves to the suggested group; the count changes. Restart the app: the correction is kept. |
 | 2.6 | **Outfits** → find a women-only outfit. | The badge says it fits women only, in words, and a warning explains men would be invisible. |
 | 2.7 | Create a rule: Farmers + Hunters **always** get *Ranger Outfit*. | "This affects 24 people" (or close), with names. No jargon (FormID, keyword, faction, `_DISTR.ini`). |
