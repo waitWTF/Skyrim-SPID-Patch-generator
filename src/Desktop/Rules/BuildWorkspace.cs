@@ -84,11 +84,29 @@ public sealed partial class BuildWorkspace : ObservableObject
     /// </summary>
     public string DefaultOutputFolder(string buildName)
     {
-        var folderName = Loc.F($"SPID Outfits - {buildName}");
-        foreach (var bad in Path.GetInvalidFileNameChars()) folderName = folderName.Replace(bad, '-');
+        var folderName = OutputFolderGuard.FolderNameFor(buildName);
         var setup = host.Session.ResolvedSetup;
         if (setup is { IsMo2: true, Mo2ModsPath.Length: > 0 }) return Path.Combine(setup.Mo2ModsPath, folderName);
         return host.Session.IsOpen ? Path.Combine(PlatformPaths.LocalApplicationData, PlatformPaths.AppFolderName, "Builds", folderName) : "";
+    }
+
+    /// <summary>Null when <paramref name="buildName"/> may be saved into <paramref name="folder"/>; otherwise why not (game, another mod, overwrite…).</summary>
+    public OutputFolderProblem? CheckOutputFolder(string folder, string buildName) =>
+        host.Session.IsOpen ? host.Session.CheckOutputFolder(folder, buildName) : OutputFolderGuard.Check(folder, null, buildName);
+
+    /// <summary>
+    /// After a folder picker: the folder to use, or null. A refused folder (game, another mod, overwrite) is explained
+    /// and the build's own folder is offered instead.
+    /// </summary>
+    public async Task<string?> ConfirmOutputFolderAsync(Dialogs.IAppDialog dialog, string? picked, string buildName)
+    {
+        if (string.IsNullOrWhiteSpace(picked)) return null;
+        if (CheckOutputFolder(picked, buildName) is not { } problem) return picked;
+        var answer = await dialog.ShowAsync(new Dialogs.DialogRequest(Loc.T("Your build can't be saved in this folder"),
+            problem.Message + "\n\n" + Loc.F($"Use this folder instead? {problem.SuggestedFolder}"),
+            [new Dialogs.DialogButton(Loc.T("Pick another folder"), "cancel", IsCancel: true), new Dialogs.DialogButton(Loc.T("Use the suggested folder"), "suggested", IsPrimary: true)],
+            Controls.NoticeSeverity.ShouldFix));
+        return answer == "suggested" && CheckOutputFolder(problem.SuggestedFolder, buildName) is null ? problem.SuggestedFolder : null;
     }
 
     private void FillDefaultFolders()

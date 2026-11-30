@@ -77,6 +77,7 @@ public static class BuildGenerator
     {
         if (build.IsLegacy) throw new InvalidOperationException(Loc.T("This build keeps its earlier file names and is saved by the earlier patch writer (LegacyBuildGenerator)."));
         if (string.IsNullOrWhiteSpace(build.OutputFolder)) throw new InvalidOperationException(Loc.T("Choose a folder for this build first."));
+        OutputFolderGuard.EnsureAllowed(build.OutputFolder, environment.Folders, build.Name);
         var root = PatchOutputTransaction.NormalizeRoot(build.OutputFolder);
         var names = build.Files;
         var previous = BuildManifest.TryRead(Path.Combine(root, names.Manifest));

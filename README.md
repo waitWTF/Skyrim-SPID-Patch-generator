@@ -115,7 +115,7 @@ People you have already met keep the clothes they had. The optional reset tool (
 
 **Mod Organizer 2 users.** Point the save folder at your MO2 `mods` folder (the default is `<MO2>/mods/SPID Outfits - <build name>`). Then refresh MO2, tick the new mod in the left pane and its plugin in the right pane. You don't need to start the app through MO2: it reads your profile's mod list directly.
 
-**Vortex users.** Save the build to a folder outside the game, zip it, and install the zip with **Mods → Install From File**, then deploy. Or save directly into your staging folder and press Deploy. Saving into the game's `Data` folder works too, but Vortex won't manage the files.
+**Vortex users.** Save the build to a folder outside the game, zip it, and install the zip with **Mods → Install From File**, then deploy. Or save into a new folder of its own inside your staging folder (for example `SPID Outfits - <build name>`) and press Deploy. The app never saves into the game's `Data` folder, the game folder, another mod's folder or MO2's `overwrite` folder: it explains why and suggests a folder of its own instead.
 
 **Where are my settings and backups?** Windows `%LOCALAPPDATA%\WearableDistributor`, macOS `~/Library/Application Support/WearableDistributor`, Linux `~/.local/share/WearableDistributor`.
 

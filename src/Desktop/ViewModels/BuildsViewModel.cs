@@ -200,8 +200,8 @@ public sealed partial class BuildsViewModel : PageViewModel
     private async Task ChangeFolder()
     {
         if (Selected is not { } row || PickFolder is null) return;
-        var folder = await PickFolder();
-        if (string.IsNullOrWhiteSpace(folder)) return;
+        var folder = await workspace.ConfirmOutputFolderAsync(dialog, await PickFolder(), row.Build.Name);
+        if (folder is null) return;
         workspace.Edit(row.Build, Loc.T("Folder changed"), b => b.OutputFolder = folder);
     }
 

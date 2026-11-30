@@ -291,6 +291,8 @@ public static class Program
         var build = Builds.BuildStore.ReadExport(buildFile);
         build.OutputFolder = outFolder;
         if (build.IsLegacy) { error.WriteLine("sspg generate: this build keeps the earlier file names; save it from the app."); return Failure; }
+        // Quick refusal from the markers on disk; Plan checks again with the setup's own folders.
+        if (Builds.OutputFolderGuard.Check(outFolder, null, build.Name) is { } refused) { error.WriteLine("sspg generate: " + Builds.OutputFolderGuard.Explain(refused)); return Failure; }
         if (Environment(options, "generate", error, outFolder) is not { } environment) return Usage;
         var plan = Builds.BuildGenerator.Plan(build, environment);
         output.WriteLine($"Build \"{build.Name}\" → {outFolder}");

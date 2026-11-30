@@ -309,7 +309,7 @@
                 <c:LoadingIcon Width="20" Height="20" />
                 <TextBlock Classes="caption" Text="{l:Tr 'Checking…'}" VerticalAlignment="Center" />
               </StackPanel>
-              <c:NoticeCard Severity="Fyi" Title="{Binding CheckError}" IsVisible="{Binding CheckError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <c:NoticeCard Severity="Blocking" Title="{Binding CheckError}" IsVisible="{Binding CheckError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
               <TextBlock Name="CheckCounts" Text="{Binding CheckCountsText}" Classes="body" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
               <TextBlock Text="{Binding AllClearText}" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"

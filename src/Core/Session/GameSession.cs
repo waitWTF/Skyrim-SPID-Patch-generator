@@ -79,6 +79,13 @@ public sealed class GameSession
     public IFormResolver? Resolver { get; private set; }
 
     /// <summary>"Demo game · no Skyrim needed" or the setup's own plain label.</summary>
+    /// <summary>The open setup's game and mod-manager folders, where a build must never be saved (<see cref="WearableDistributor.Builds.OutputFolderGuard"/>).</summary>
+    public WearableDistributor.Builds.GameFolders? OutputFolders { get; private set; }
+
+    /// <summary>Null when a build may be saved into <paramref name="folder"/>; otherwise why not, in plain words.</summary>
+    public WearableDistributor.Builds.OutputFolderProblem? CheckOutputFolder(string folder, string buildName) =>
+        WearableDistributor.Builds.OutputFolderGuard.Check(folder, OutputFolders, buildName);
+
     public string SetupLabel => Setup is null ? "" : LabelFor(Setup);
 
     /// <summary>Raised after a correction changed categories and counts.</summary>
@@ -199,6 +206,7 @@ public sealed class GameSession
         {
             LoadOrder = plugins, OtherDistrFiles = state.Files, DistrProviders = new Dictionary<string, string>(state.Providers, StringComparer.OrdinalIgnoreCase),
             LoadOrderFingerprint = state.Fingerprint, Meshes = state.Meshes, PapyrusRoot = WearableDistributor.Builds.BuildEnvironmentLoader.FindPapyrusRoot(),
+            Folders = OutputFolders,
         };
     }
 
@@ -363,6 +371,7 @@ public sealed class GameSession
         Database = state.Database; corrections = state.Corrections; Npcs = state.Npcs; Outfits = state.Outfits; Skipped = state.Skipped;
         DistributionFiles = state.Distr; Simulation = state.Simulation; Resolver = state.Resolver; races = state.Races; meshes = state.Meshes;
         opened = state; environment = null;
+        OutputFolders = WearableDistributor.Builds.GameFolders.From(state.Resolved);
         ModCount = state.ModCount;
         byKey = state.Npcs.ToDictionary(n => n.Key);
         outfitsByIdentity = state.Outfits.ToDictionary(o => o.Id, StringComparer.OrdinalIgnoreCase);

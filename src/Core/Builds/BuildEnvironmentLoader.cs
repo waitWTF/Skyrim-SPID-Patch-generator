@@ -31,6 +31,7 @@ public static class BuildEnvironmentLoader
         return new BuildEnvironment(database)
         {
             LoadOrder = mods, OtherDistrFiles = distr, DistrProviders = providers, LoadOrderFingerprint = fingerprint, PapyrusRoot = FindPapyrusRoot(),
+            Folders = GameFolders.From(view),
         };
     }
 

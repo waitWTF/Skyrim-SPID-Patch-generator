@@ -44,6 +44,8 @@ public sealed class BuildEnvironment
     /// <summary>The app's <c>papyrus</c> folder (for the reset tool's compiled scripts).</summary>
     public string? PapyrusRoot { get; init; }
     public string AppVersion { get; init; } = BuildInfo.Label;
+    /// <summary>The setup's game and mod-manager folders, so a build is never saved into them (<see cref="WearableDistributor.Builds.OutputFolderGuard"/>).</summary>
+    public WearableDistributor.Builds.GameFolders? Folders { get; init; }
 
     public NpcSpidWorld World => world ??= new NpcSpidWorld(Npcs);
     public bool HasRecords => LoadOrder.Count > 0;

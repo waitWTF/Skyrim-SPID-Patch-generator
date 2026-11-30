@@ -599,8 +599,9 @@ public sealed partial class RuleEditorViewModel : PageViewModel
     public bool HasResult => Result is not null;
     public string OutputFolder => Draft.OutputFolder;
     public string OutputFolderText => Draft.OutputFolder.Length == 0 ? Loc.T("No folder chosen yet") : Draft.OutputFolder;
-    public bool CanSave => !IsChecking && !saving && !IsSaved && report is not null && report.CanSave && localBlocking.Count == 0 && Draft.OutputFolder.Length > 0;
-    public string SaveDisabledReason => CanSave ? "" : MustFix.Count > 0 ? Loc.T("Fix the problems marked Must fix first.") : Draft.OutputFolder.Length == 0 ? Loc.T("Choose a folder first.") : "";
+    public bool CanSave => !IsChecking && !saving && !IsSaved && report is not null && report.CanSave && localBlocking.Count == 0 && Draft.OutputFolder.Length > 0 && plan is not null;
+    public string SaveDisabledReason => CanSave ? "" : MustFix.Count > 0 ? Loc.T("Fix the problems marked Must fix first.") : Draft.OutputFolder.Length == 0 ? Loc.T("Choose a folder first.")
+        : !IsChecking && CheckError is not null ? Loc.T("Fix the problem shown above first.") : "";
     /// <summary>The folder picker (StorageProvider), set by the view. Tests replace it.</summary>
     public Func<Task<string?>>? PickFolder { get; set; }
     private List<NoticeItem> localBlocking = [];
@@ -812,8 +813,8 @@ public sealed partial class RuleEditorViewModel : PageViewModel
     [RelayCommand]
     private async Task ChangeFolder()
     {
-        var folder = PickFolder is null ? null : await PickFolder();
-        if (string.IsNullOrWhiteSpace(folder)) return;
+        var folder = await workspace.ConfirmOutputFolderAsync(dialog, PickFolder is null ? null : await PickFolder(), Draft.Name);
+        if (folder is null) return;
         SetOutputFolder(folder);
     }
 

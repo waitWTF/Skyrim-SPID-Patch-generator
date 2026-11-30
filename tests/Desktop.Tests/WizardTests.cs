@@ -106,6 +106,7 @@ public sealed class WizardTests
         await Settle(editor);
 
         // Check & save: the "no model for men" finding blocks Save and offers a fix.
+        Assert.True(editor.CheckError is null, "CheckError: " + editor.CheckError);
         Assert.Contains("always wear Demo Ranger Huntress Outfit", editor.PlainSummary);
         var blocking = Assert.Single(editor.MustFix);
         Assert.Contains("men would be invisible", blocking.Title);
@@ -371,5 +372,36 @@ public sealed class WizardTests
         Assert.Equal("7.2", vm.Workspace.Active.SpidTarget.Version);
         var editor = NewRule(vm, "bandits.archers");
         Assert.False(editor.SupportsStable);
+    }
+
+    [AvaloniaFact]
+    public async Task Folder_pickers_refuse_the_game_and_other_mods_and_offer_the_builds_own_folder()
+    {
+        var (_, vm, _) = await OpenDemo();
+        var demo = vm.Host.Session.DemoFolder;
+        vm.Navigate("builds"); Pump();
+        var page = vm.BuildsPage;
+        page.PickFolder = () => Task.FromResult<string?>(Path.Combine(demo, "Game", "Data"));
+        var change = page.ChangeFolderCommand.ExecuteAsync(null); Pump();
+        Assert.True(vm.Dialog.IsOpen);
+        Assert.Contains("game's Data folder", vm.Dialog.Current!.Message);
+        vm.Dialog.Accept(); await change; Pump();
+        Assert.Equal(Path.Combine(demo, "mods", "SPID Outfits - My Build"), vm.Workspace.Active.OutputFolder);
+
+        // Another mod's folder: "Pick another folder" leaves the build's folder alone.
+        page.PickFolder = () => Task.FromResult<string?>(Path.Combine(demo, "mods", "Demo Bandit Armors"));
+        change = page.ChangeFolderCommand.ExecuteAsync(null); Pump();
+        Assert.Contains("another mod (Demo Bandit Armors)", vm.Dialog.Current!.Message);
+        vm.Dialog.Cancel(); await change; Pump();
+        Assert.Equal(Path.Combine(demo, "mods", "SPID Outfits - My Build"), vm.Workspace.Active.OutputFolder);
+
+        // A folder set some other way (an old settings file) is refused by the check, in plain words.
+        var check = NewRule(vm, "townsfolk.miners");
+        check.SetAlways(check.AlwaysPicker.Items.First(r => r.Form?.EditorId == "DemoRangerOutfit").Form);
+        check.SetOutputFolder(Path.Combine(demo, "overwrite"));
+        check.GoTo(RuleEditorViewModel.CheckStep);
+        await check.CheckNowAsync();
+        Assert.Contains("overwrite folder", check.CheckError);
+        Assert.False(check.CanSave);
     }
 }
