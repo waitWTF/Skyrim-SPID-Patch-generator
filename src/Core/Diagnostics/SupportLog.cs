@@ -133,7 +133,7 @@ internal static class SupportLog
         if (message.Contains("missing, duplicated or incomplete", StringComparison.Ordinal)) return FailureReason.DistributionIncomplete;
         if (message.Contains("Missing or inactive master", StringComparison.OrdinalIgnoreCase) || message.Contains("Skyrim.esm was not found", StringComparison.Ordinal)) return FailureReason.MissingMaster;
         if (message.Contains("output folder is busy", StringComparison.Ordinal)) return FailureReason.OutputBusy;
-        if (message.Contains("earlier output update was interrupted", StringComparison.Ordinal)) return FailureReason.InterruptedUpdate;
+        if (message.Contains("earlier output update was interrupted", StringComparison.Ordinal) || message.Contains("save into this folder was interrupted", StringComparison.Ordinal)) return FailureReason.InterruptedUpdate;
         if (message.Contains("rollback could not finish", StringComparison.Ordinal)) return FailureReason.RollbackFailed;
         if (message.Contains("previous generated files have been restored", StringComparison.Ordinal)) return FailureReason.PreviousOutputRestored;
         if (message.Contains("Backup integrity verification failed", StringComparison.Ordinal)) return FailureReason.BackupIntegrity;
