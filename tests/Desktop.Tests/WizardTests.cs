@@ -404,4 +404,69 @@ public sealed class WizardTests
         Assert.Contains("overwrite folder", check.CheckError);
         Assert.False(check.CanSave);
     }
+
+    /// <summary>A "My existing patch" build migrated from 0.4.x settings, giving the demo's Ranger outfit (without the corset) to women farmers.</summary>
+    private static async Task<Build> AddMigratedBuild(MainWindowViewModel vm, string folder)
+    {
+        var environment = (await vm.Workspace.EnvironmentAsync(vm.Workspace.Active))!;
+        var corset = environment.LoadOrder.SelectMany(m => m.Armors).First(a => a.EditorID == "DemoRangerHuntressCorset").FormKey;
+        var output = Path.Combine(folder, "WD Output");
+        var json = "{\"SchemaVersion\":7,\"OutputPath\":\"" + output.Replace("\\", "\\\\") + "\",\"DistributionSettings\":{\"DemoRangerOutfits.esp\":{" +
+                   $"\"ExcludedPieceFormIds\":[\"0x{corset.ID:X6}~{corset.ModKey.FileName}\"]," +
+                   "\"Chance\":\"100\",\"Gender\":\"Female\",\"TargetRules\":[{\"Collection\":\"Skyrim + official DLC\",\"Group\":\"Farmers\",\"Filters\":[]}]}}}";
+        var settings = Path.Combine(folder, "old-settings.json");
+        File.WriteAllText(settings, json);
+        var build = WearableDistributor.Migration.SettingsMigration.LoadAndMigrate(settings).Preferences.Builds.Single();
+        vm.Workspace.Store.Preferences.Builds.Add(build);
+        vm.Workspace.Switch(build);
+        Pump();
+        return build;
+    }
+
+    [AvaloniaFact]
+    public async Task A_migrated_build_is_saved_by_Check_and_save_or_moved_into_a_new_build()
+    {
+        var (_, vm, folder) = await OpenDemo();
+        var legacy = await AddMigratedBuild(vm, folder);
+        Assert.True(vm.Workspace.Active.IsLegacy);
+
+        await vm.CheckAndSaveAsync(); Pump();
+        var check = Assert.IsType<RuleEditorViewModel>(vm.CurrentPage);
+        await check.CheckNowAsync(); Pump();
+        Assert.True(check.CheckError is null, check.CheckError);
+        Assert.Contains(check.GoodToKnow, n => n.Title == "Saved like your earlier patch");
+        Assert.Contains("saved like your earlier patch", check.PeopleDiffText);
+        Assert.True(check.CanSave);
+        await check.SaveAsync(); Pump();
+        Assert.True(check.IsSaved, check.Result?.Details);
+        var earlier = Path.Combine(legacy.OutputFolder, PatchGenerator.OutputIniName);
+        Assert.True(File.Exists(earlier));
+        Assert.NotNull(vm.Workspace.Active.LastPatch);
+
+        // "Move these rules into a new build" on the Builds page: a normal build in its own folder; the earlier files stay.
+        vm.Navigate("builds"); Pump();
+        var page = vm.BuildsPage;
+        page.Selected = page.Rows.Single(r => r.Build.Id == legacy.Id);
+        Assert.True(page.IsLegacy);
+        var move = page.MoveToNewBuildCommand.ExecuteAsync(null); Pump();
+        Assert.True(vm.Dialog.IsOpen);
+        Assert.Contains("not changed or removed", vm.Dialog.Current!.Message);
+        vm.Dialog.Accept(); Pump();
+        if (vm.Dialog.IsOpen) { vm.Dialog.Accept(); Pump(); }
+        await move; Pump();
+        var moved = vm.Workspace.Builds.Single(b => b.Id == legacy.Id);
+        Assert.False(moved.IsLegacy);
+        Assert.EndsWith("SPID Outfits - My existing patch", moved.OutputFolder);
+        Assert.True(File.Exists(earlier));
+        Assert.Equal("DemoRangerOutfits.esp", moved.Assignments.Single().Always!.Plugin);
+
+        // It is a normal build now: Check & save plans new-style files; the move can be undone.
+        await vm.CheckAndSaveAsync(); Pump();
+        var again = Assert.IsType<RuleEditorViewModel>(vm.CurrentPage);
+        await again.CheckNowAsync(); Pump();
+        Assert.True(again.CheckError is null, again.CheckError);
+        Assert.Contains("SSPG_", again.FileChangesText);
+        vm.Workspace.Undo(); Pump();
+        Assert.True(vm.Workspace.Builds.Single(b => b.Id == legacy.Id).IsLegacy);
+    }
 }

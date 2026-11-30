@@ -256,25 +256,47 @@ public static class Program
         return Ok;
     }
 
-    private static Assignments.BuildEnvironment? Environment(CommandLine options, string command, TextWriter error, string? output)
+    /// <summary>The virtual Data from --demo, --setup or --data (null and a message when none or invalid).</summary>
+    private static VirtualDataView? View(CommandLine options, string command, TextWriter error)
     {
-        if (options.Get("demo") is { Length: > 0 } demo) return Builds.BuildEnvironmentLoader.FromDemo(Path.GetFullPath(demo), output);
+        if (options.Get("demo") is { Length: > 0 } demo) return Builds.BuildEnvironmentLoader.DemoView(Path.GetFullPath(demo));
         if (options.Get("setup") is { Length: > 0 } setupArgument)
         {
             var candidates = GameSetupDiscovery.Discover(PlatformProbe.Current, FileSystem.Current).Where(c => c.IsUsable).ToList();
             var index = setupArgument.Equals("best", StringComparison.OrdinalIgnoreCase) ? 1 : int.TryParse(setupArgument, out var n) ? n : 0;
             if (index < 1 || index > candidates.Count) { error.WriteLine($"sspg {command}: no usable setup number {setupArgument}. Run 'sspg discover'."); return null; }
             error.WriteLine("… using " + candidates[index - 1].Label);
-            return Builds.BuildEnvironmentLoader.FromView(VirtualDataBuilder.Build(candidates[index - 1], new CachedFileSystem()), output);
+            return VirtualDataBuilder.Build(candidates[index - 1], new CachedFileSystem());
         }
         if (options.Get("data") is { Length: > 0 } data)
         {
             var folder = Path.GetFullPath(data);
             if (!Directory.Exists(folder)) { error.WriteLine($"sspg {command}: Data folder not found: " + folder); return null; }
-            return Builds.BuildEnvironmentLoader.FromDataFolder(folder, options.Get("plugins") is { Length: > 0 } p ? Path.GetFullPath(p) : "", output);
+            return VirtualDataBuilder.BuildPlain(folder, new CachedFileSystem(), options.Get("plugins") is { Length: > 0 } p ? Path.GetFullPath(p) : "");
         }
         error.WriteLine($"sspg {command}: --setup <number|best>, --data <Data folder> or --demo <demo folder> is required.");
         return null;
+    }
+
+    private static Assignments.BuildEnvironment? Environment(CommandLine options, string command, TextWriter error, string? output) =>
+        View(options, command, error) is { } view ? Builds.BuildEnvironmentLoader.FromView(view, output) : null;
+
+    /// <summary>A migrated "My existing patch" build: saved by the earlier patch writer, keeping its file names.</summary>
+    private static int GenerateLegacy(Builds.Build build, CommandLine options, TextWriter output, TextWriter error)
+    {
+        if (View(options, "generate", error) is not { } view) return Usage;
+        var folders = Builds.GameFolders.From(view);
+        if (Builds.OutputFolderGuard.Check(build.OutputFolder, folders, build.Name) is { } refused) { error.WriteLine("sspg generate: " + Builds.OutputFolderGuard.Explain(refused)); return Failure; }
+        var scan = Builds.BuildEnvironmentLoader.LegacyScan(view, new StageReporter(error));
+        var configurations = Builds.LegacyBuildGenerator.Configurations(build, scan, out var problems);
+        output.WriteLine($"Build \"{build.Name}\" (moved from an earlier version, keeps its file names) → {build.OutputFolder}");
+        output.WriteLine($"Outfits it saves: {configurations.Count}");
+        foreach (var problem in problems) output.WriteLine("  ! " + problem);
+        if (configurations.Count == 0) { error.WriteLine("sspg generate: nothing in this build can be saved any more; nothing was written."); return Failure; }
+        if (options.Has("dry-run")) { output.WriteLine("Dry run: nothing was written."); return Ok; }
+        var result = Builds.LegacyBuildGenerator.Generate(build, scan, folders: folders);
+        output.WriteLine($"Saved {result.OutfitCount} outfit(s) to {build.OutputFolder}. A backup of the previous files was made first.");
+        return Ok;
     }
 
     private static int Generate(CommandLine options, TextWriter output, TextWriter error)
@@ -290,7 +312,7 @@ public static class Program
         if (!File.Exists(buildFile)) { error.WriteLine("sspg generate: build file not found: " + Path.GetFullPath(buildFile)); return Failure; }
         var build = Builds.BuildStore.ReadExport(buildFile);
         build.OutputFolder = outFolder;
-        if (build.IsLegacy) { error.WriteLine("sspg generate: this build keeps the earlier file names; save it from the app."); return Failure; }
+        if (build.IsLegacy) return GenerateLegacy(build, options, output, error);
         // Quick refusal from the markers on disk; Plan checks again with the setup's own folders.
         if (Builds.OutputFolderGuard.Check(outFolder, null, build.Name) is { } refused) { error.WriteLine("sspg generate: " + Builds.OutputFolderGuard.Explain(refused)); return Failure; }
         if (Environment(options, "generate", error, outFolder) is not { } environment) return Usage;

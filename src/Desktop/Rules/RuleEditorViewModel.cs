@@ -599,7 +599,7 @@ public sealed partial class RuleEditorViewModel : PageViewModel
     public bool HasResult => Result is not null;
     public string OutputFolder => Draft.OutputFolder;
     public string OutputFolderText => Draft.OutputFolder.Length == 0 ? Loc.T("No folder chosen yet") : Draft.OutputFolder;
-    public bool CanSave => !IsChecking && !saving && !IsSaved && report is not null && report.CanSave && localBlocking.Count == 0 && Draft.OutputFolder.Length > 0 && plan is not null;
+    public bool CanSave => !IsChecking && !saving && !IsSaved && report is not null && report.CanSave && localBlocking.Count == 0 && Draft.OutputFolder.Length > 0 && (plan is not null || (Draft.IsLegacy && legacyReady));
     public string SaveDisabledReason => CanSave ? "" : MustFix.Count > 0 ? Loc.T("Fix the problems marked Must fix first.") : Draft.OutputFolder.Length == 0 ? Loc.T("Choose a folder first.")
         : !IsChecking && CheckError is not null ? Loc.T("Fix the problem shown above first.") : "";
     /// <summary>The folder picker (StorageProvider), set by the view. Tests replace it.</summary>
@@ -632,7 +632,9 @@ public sealed partial class RuleEditorViewModel : PageViewModel
             PlainSummary = summary;
             Fill(newReport);
             if (planError is not null) CheckError = planError;
-            PeopleDiffText = newPlan is null ? "" : newPlan.People.Text + RenameNote(newPlan);
+            if (copy.IsLegacy) await CheckLegacyAsync(copy, version);
+            if (version != checkVersion) return;
+            PeopleDiffText = copy.IsLegacy ? LegacySummary() : newPlan is null ? "" : newPlan.People.Text + RenameNote(newPlan);
             FileChangesText = newPlan is null ? "" : FileChanges(newPlan);
             CompiledLinesText = Lines(newReport.Compiled, Rule?.Id);
         }
@@ -647,10 +649,56 @@ public sealed partial class RuleEditorViewModel : PageViewModel
         }
     }
 
+    // ------------------------------------------------------------------ a build moved from the earlier app
+
+    private int legacyOutfits;
+    private bool legacyReady;
+
+    /// <summary>
+    /// "My existing patch" keeps its earlier file names, so it is saved by the earlier patch writer from a scan of the
+    /// mods (made once per setup). Shows what is saved and offers to move the rules into a normal build.
+    /// </summary>
+    private async Task CheckLegacyAsync(Build copy, int version)
+    {
+        legacyReady = false;
+        var session = workspace.Host.Session;
+        var folders = session.OutputFolders;
+        var scan = await session.LegacyScanAsync();
+        if (version != checkVersion) return;
+        var (count, problems, error) = await Task.Run(() =>
+        {
+            if (copy.OutputFolder.Length == 0) return (0, (IReadOnlyList<string>)[], Loc.T("Choose a folder for this build first."));
+            if (OutputFolderGuard.Check(copy.OutputFolder, folders, copy.Name) is { } refused) return (0, [], OutputFolderGuard.Explain(refused));
+            var configurations = LegacyBuildGenerator.Configurations(copy, scan, out var issues);
+            return (configurations.Count, issues, configurations.Count == 0 ? Loc.T("Nothing in this build can be saved any more: its outfits are not installed.") : null);
+        });
+        if (version != checkVersion) return;
+        legacyOutfits = count; legacyReady = error is null && count > 0;
+        if (error is not null) CheckError = error;
+        var messages = new List<string>
+        {
+            Loc.T("This build came from the earlier version of the app. It is saved the same way as before, with the same file names, so your game keeps working."),
+            Loc.T("To change its rules with all the new options, move them into a new build. Your earlier files are not touched."),
+        };
+        messages.AddRange(problems);
+        GoodToKnow = GoodToKnow.Prepend(new NoticeItem(NoticeSeverity.Fyi, Loc.T("Saved like your earlier patch"), messages,
+            [new NoticeAction(Loc.T("Move these rules into a new build"), MoveToNewBuildCommand)])).ToList();
+    }
+
+    private string LegacySummary() => legacyOutfits == 1 ? Loc.T("1 outfit set-up is saved like your earlier patch.") : Loc.F($"{legacyOutfits} outfit set-ups are saved like your earlier patch.");
+
+    [RelayCommand]
+    private async Task MoveToNewBuild()
+    {
+        var build = workspace.Builds.FirstOrDefault(b => b.Id == Draft.Id);
+        if (build is null || !await workspace.MoveLegacyToNewBuildAsync(dialog, build)) return;
+        shell.CloseEditor("builds");
+    }
+
     private static (BuildCheckReport Report, GenerationPlan? Plan, string? PlanError, string Summary) Evaluate(Build build, BuildEnvironment environment, string? ruleId)
     {
         GenerationPlan? plan = null; string? error = null;
-        if (build.IsLegacy) error = Loc.T("This build was moved from an earlier version. Save it once with the earlier patch writer, or copy its rules into a new build.");
+        if (build.IsLegacy) { }
         else if (build.OutputFolder.Length == 0) error = Loc.T("Choose a folder for this build first.");
         else
         {
@@ -841,29 +889,48 @@ public sealed partial class RuleEditorViewModel : PageViewModel
             if (Rule is not null) Rule.Name = RuleName.Trim();
             var label = Rule is null ? Loc.T("Build saved") : isNew ? Loc.T("Rule added") : Loc.T("Rule changed");
             var final = BuildWorkspace.Copy(Draft);
-            var finalPlan = await Task.Run(() => BuildGenerator.Plan(final, environment));
-            var choice = HandEditChoice.Merge;
-            if (finalPlan.HandEdited.Count > 0)
+            bool noChanges; IReadOnlyList<string> keptTheirs = []; string technical;
+            if (final.IsLegacy)
             {
-                var answer = await shell.AskRepatchAsync(finalPlan);
-                if (answer is null) { Discard(finalPlan); return; }
-                choice = answer.Value;
+                var session = workspace.Host.Session;
+                var scan = await session.LegacyScanAsync();
+                var folders = session.OutputFolders;
+                var legacy = await Task.Run(() => LegacyBuildGenerator.Generate(final, scan, folders: folders));
+                final.LastPatch = new LastPatchInfo
+                {
+                    ManifestPath = Path.Combine(final.OutputFolder, PatchGenerator.ManifestName), LoadOrderFingerprint = environment.LoadOrderFingerprint, GeneratedAtUtc = DateTime.UtcNow,
+                };
+                noChanges = false;
+                technical = Loc.F($"Saved {legacy.OutfitCount} outfit(s) to {final.OutputFolder}. A backup of the previous files was made first.");
             }
-            var result = await Task.Run(() => BuildGenerator.Apply(finalPlan, choice));
+            else
+            {
+                var finalPlan = await Task.Run(() => BuildGenerator.Plan(final, environment));
+                var choice = HandEditChoice.Merge;
+                if (finalPlan.HandEdited.Count > 0)
+                {
+                    var answer = await shell.AskRepatchAsync(finalPlan);
+                    if (answer is null) { Discard(finalPlan); return; }
+                    choice = answer.Value;
+                }
+                var result = await Task.Run(() => BuildGenerator.Apply(finalPlan, choice));
+                noChanges = result.NoChanges; keptTheirs = result.KeptTheirs;
+                technical = result.Message + (result.BackupFolder is { } backup ? "\n" + Loc.F($"Backup: {backup}") : "");
+            }
             workspace.Commit(final, label);
             Draft = final;
             if (Rule is not null) Rule = Draft.Assignments.First(a => a.Id == Rule.Id);
             var folder = Path.GetFileName(Draft.OutputFolder.TrimEnd('/', '\\'));
             var messages = new List<string>
             {
-                result.NoChanges ? Loc.T("Everything was already up to date, so no files changed.") : Loc.F($"Saved as a distribution file inside \"{folder}\"."),
+                noChanges ? Loc.T("Everything was already up to date, so no files changed.") : Loc.F($"Saved as a distribution file inside \"{folder}\"."),
                 Loc.T("Turn this mod on in your mod manager, then start the game."),
                 Loc.T("People get their new clothes the next time the game loads them. People you have already met may keep their current clothes until you use the outfit reset tool."),
             };
-            if (result.KeptTheirs.Count > 0) messages.Add(Loc.T("Your hand-edited file was kept as it was."));
+            if (keptTheirs.Count > 0) messages.Add(Loc.T("Your hand-edited file was kept as it was."));
             Result = new NoticeItem(NoticeSeverity.Fyi, Loc.T("Saved"), messages,
                 [new NoticeAction(Loc.T("Make another rule"), AnotherRuleCommand), new NoticeAction(Loc.T("See my rules"), SeeRulesCommand)],
-                result.Message + (result.BackupFolder is { } backup ? "\n" + Loc.F($"Backup: {backup}") : ""));
+                technical);
             IsSaved = true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)

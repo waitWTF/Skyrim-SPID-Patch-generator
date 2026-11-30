@@ -210,6 +210,19 @@ public sealed class GameSession
         };
     }
 
+    private Task<WearableScanResult>? legacyScan;
+
+    /// <summary>
+    /// The scan the earlier patch writer needs to save a migrated "My existing patch" build (<see cref="WearableDistributor.Builds.LegacyBuildGenerator"/>).
+    /// Read once per opened setup, in the background, only when asked for.
+    /// </summary>
+    public Task<WearableScanResult> LegacyScanAsync()
+    {
+        if (opened is null) throw new InvalidOperationException("No setup is open.");
+        var view = opened.View;
+        return legacyScan ??= Task.Run(() => WearableDistributor.Builds.BuildEnvironmentLoader.LegacyScan(view));
+    }
+
     /// <summary>
     /// Runs the simulator again with <paramref name="build"/>'s compiled lines in place of its saved file (unsaved rules
     /// included), so the People page can show "will most likely wear X". The open session itself is not changed.
@@ -370,7 +383,7 @@ public sealed class GameSession
         Setup = state.Setup; ResolvedSetup = state.Resolved; view = state.View; openFingerprint = state.Fingerprint;
         Database = state.Database; corrections = state.Corrections; Npcs = state.Npcs; Outfits = state.Outfits; Skipped = state.Skipped;
         DistributionFiles = state.Distr; Simulation = state.Simulation; Resolver = state.Resolver; races = state.Races; meshes = state.Meshes;
-        opened = state; environment = null;
+        opened = state; environment = null; legacyScan = null;
         OutputFolders = WearableDistributor.Builds.GameFolders.From(state.Resolved);
         ModCount = state.ModCount;
         byKey = state.Npcs.ToDictionary(n => n.Key);

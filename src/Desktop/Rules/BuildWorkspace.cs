@@ -109,6 +109,42 @@ public sealed partial class BuildWorkspace : ObservableObject
         return answer == "suggested" && CheckOutputFolder(problem.SuggestedFolder, buildName) is null ? problem.SuggestedFolder : null;
     }
 
+    /// <summary>
+    /// "Move these rules into a new build": the migrated build becomes a normal build with its own new folder (undoable).
+    /// The earlier patch files are left alone; the user is told to turn them off once the new build is saved.
+    /// </summary>
+    public async Task<bool> MoveLegacyToNewBuildAsync(Dialogs.IAppDialog dialog, Build build)
+    {
+        if (!build.IsLegacy) return false;
+        var folder = DefaultOutputFolder(build.Name);
+        var answer = await dialog.ShowAsync(new Dialogs.DialogRequest(Loc.T("Move these rules into a new build?"),
+            Loc.F($"The rules get new file names and a folder of their own: {folder}") + "\n\n" +
+            Loc.T("Your earlier patch files are not changed or removed. Until you turn the earlier patch off in your mod manager, both would dress the same people. You can undo this move."),
+            [new Dialogs.DialogButton(Loc.T("Keep it as it is"), "cancel", IsCancel: true), new Dialogs.DialogButton(Loc.T("Move the rules"), "ok", IsPrimary: true)],
+            Controls.NoticeSeverity.Fyi));
+        if (answer != "ok") return false;
+        IReadOnlyList<string> notes = [];
+        Edit(build, Loc.T("Rules moved into a new build"), b => notes = LegacyBuildGenerator.MoveToNewBuild(b, folder, FindOutfit),
+            after: b => b.Slug = UniqueSlug(b.Slug, b));
+        if (notes.Count > 1) await dialog.ShowAsync(Dialogs.DialogRequest.Info(Loc.T("Rules moved"), string.Join("\n\n", notes)));
+        return true;
+    }
+
+    /// <summary>
+    /// The mod's own outfit for an outfit the earlier app made from pieces: same name, else the plugin's outfit that uses
+    /// none of the pieces the user left out and has the most pieces.
+    /// </summary>
+    private FormRefData? FindOutfit(LegacyMember member)
+    {
+        var inPlugin = host.Session.Outfits.Where(o => o.Kind == WearableDistributor.Session.OutfitKind.Outfit && o.Plugin.Equals(member.SourcePlugin, StringComparison.OrdinalIgnoreCase)).ToList();
+        var excluded = member.Options.ExcludedPieceFormIds.Select(id => FormRefData.Parse(id)?.Key).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string KeyOf(Mutagen.Bethesda.Plugins.FormKey key) => new FormRefData(key.ModKey.FileName, key.ID).Key;
+        var match = inPlugin.FirstOrDefault(o => o.Name.Equals(member.OutfitName, StringComparison.OrdinalIgnoreCase) || o.EditorId.Equals(member.OutfitName, StringComparison.OrdinalIgnoreCase))
+            ?? inPlugin.Where(o => o.Chain is not null && !o.Chain.AllArmor().Any(a => excluded.Contains(KeyOf(a.Source.Key))))
+                .OrderByDescending(o => o.Chain!.AllArmor().Count()).FirstOrDefault();
+        return match is null ? null : FormRefData.Parse(match.Id, match.EditorId, match.Name);
+    }
+
     private void FillDefaultFolders()
     {
         var changed = false;

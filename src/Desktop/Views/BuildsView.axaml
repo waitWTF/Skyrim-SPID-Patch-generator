@@ -44,6 +44,11 @@
             <TextBlock Grid.Column="1" Text="{Binding Selected.FolderText, FallbackValue=''}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <Button Grid.Column="2" Content="{l:Tr 'Change folder…'}" Command="{Binding ChangeFolderCommand}" AutomationProperties.Name="{l:Tr 'Change the folder this build saves to'}" />
           </Grid>
+          <StackPanel Spacing="{DynamicResource SpaceXs}" IsVisible="{Binding IsLegacy}">
+            <TextBlock Classes="caption" Text="{Binding LegacyHelp}" />
+            <Button Name="MoveLegacyButton" Content="{l:Tr 'Move these rules into a new build'}" Command="{Binding MoveToNewBuildCommand}"
+                    AutomationProperties.Name="{l:Tr 'Move these rules into a new build'}" />
+          </StackPanel>
           <WrapPanel>
             <TextBlock Classes="muted" Text="{l:Tr 'Mod Organizer 2 profile:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
             <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="180" IsVisible="{Binding HasProfiles}"

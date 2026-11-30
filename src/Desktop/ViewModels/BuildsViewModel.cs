@@ -65,8 +65,11 @@ public sealed partial class BuildsViewModel : PageViewModel
     }
 
     [ObservableProperty] public partial IReadOnlyList<BuildRow> Rows { get; private set; } = [];
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSelection))] public partial BuildRow? Selected { get; set; }
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSelection), nameof(IsLegacy))] public partial BuildRow? Selected { get; set; }
     public bool HasSelection => Selected is not null;
+    /// <summary>The selected build came from the earlier app ("My existing patch") and keeps its file names.</summary>
+    public bool IsLegacy => Selected?.Build.IsLegacy == true;
+    public string LegacyHelp => Loc.T("This build came from the earlier version of the app and is saved the same way as before. Move its rules into a new build to use all the new options; your earlier files are not touched.");
     [ObservableProperty] public partial IReadOnlyList<BuildChoice> WinnerChoices { get; private set; } = [];
     [ObservableProperty] public partial BuildChoice? Winner { get; set; }
     public bool HasSeveralBuilds => Rows.Count > 1;
@@ -203,6 +206,12 @@ public sealed partial class BuildsViewModel : PageViewModel
         var folder = await workspace.ConfirmOutputFolderAsync(dialog, await PickFolder(), row.Build.Name);
         if (folder is null) return;
         workspace.Edit(row.Build, Loc.T("Folder changed"), b => b.OutputFolder = folder);
+    }
+
+    [RelayCommand]
+    private async Task MoveToNewBuild()
+    {
+        if (Selected is { Build.IsLegacy: true } row) await workspace.MoveLegacyToNewBuildAsync(dialog, row.Build);
     }
 
     [RelayCommand]

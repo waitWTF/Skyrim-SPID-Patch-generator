@@ -60,12 +60,53 @@ public static class LegacyBuildGenerator
     }
 
     /// <summary>Writes the legacy output into the build's folder (backup first, through <see cref="PatchGenerator"/>).</summary>
-    public static PatchGenerationResult Generate(Build build, WearableScanResult scan, string framework = "SPID", IProgress<string>? progress = null)
+    /// <param name="folders">The setup's game and mod folders: the build is never saved into them (<see cref="OutputFolderGuard"/>).</param>
+    public static PatchGenerationResult Generate(Build build, WearableScanResult scan, string framework = "SPID", IProgress<string>? progress = null, GameFolders? folders = null)
     {
         if (!build.IsLegacy) throw new InvalidOperationException(Loc.T("Only the build moved from an earlier version uses the earlier patch writer."));
+        if (string.IsNullOrWhiteSpace(build.OutputFolder)) throw new InvalidOperationException(Loc.T("Choose a folder for this build first."));
+        OutputFolderGuard.EnsureAllowed(build.OutputFolder, folders, build.Name);
         var configurations = Configurations(build, scan, out var problems);
         if (configurations.Count == 0) throw new InvalidOperationException(string.Join(" ", problems.DefaultIfEmpty(Loc.T("Nothing to save."))));
         return PatchGenerator.Generate(configurations, build.OutputFolder, framework, null, progress);
+    }
+
+    /// <summary>
+    /// "Move these rules into a new build": turns a migrated build into a normal one (new file names, its own new folder).
+    /// Outfits the earlier app made from pieces are swapped for the mod's own outfit when <paramref name="findOutfit"/>
+    /// finds one; otherwise the rule keeps pointing at the earlier patch's outfit and a note says so. The earlier files
+    /// are not touched. Returns plain notes for the user.
+    /// </summary>
+    public static IReadOnlyList<string> MoveToNewBuild(Build build, string outputFolder, Func<LegacyMember, FormRefData?> findOutfit)
+    {
+        if (!build.IsLegacy) return [];
+        var notes = new List<string>();
+        var earlierFolder = build.OutputFolder;
+        foreach (var assignment in build.Assignments)
+        {
+            if (assignment.Legacy is not { } legacy) continue;
+            FormRefData Swap(FormRefData outfit)
+            {
+                if (!outfit.Plugin.Equals(PatchGenerator.OutputPluginName, StringComparison.OrdinalIgnoreCase)) return outfit;
+                var member = legacy.Members.FirstOrDefault(m => PatchGenerator.StableEditorIdFor(m.SourcePlugin, m.OutfitName).Equals(outfit.EditorId, StringComparison.OrdinalIgnoreCase))
+                    ?? (legacy.Members.Count == 1 ? legacy.Members[0] : null);
+                if (member is not null && findOutfit(member) is { } found) return found.Clone();
+                notes.Add(Loc.F($"The rule \"{assignment.Name}\" still uses {outfit.DisplayName} from your earlier patch. Pick an outfit for it before you turn the earlier patch off."));
+                return outfit;
+            }
+            if (assignment.Always is { } always) assignment.Always = Swap(always);
+            if (assignment.Sometimes is { } sometimes) foreach (var entry in sometimes.Entries) entry.Outfit = Swap(entry.Outfit);
+            assignment.Legacy = null;
+        }
+        build.IsLegacy = false;
+        build.Slug = Build.MakeSlug(build.Name);
+        build.Priority = 10;
+        build.LastPatch = null;
+        build.OutputFolder = outputFolder;
+        notes.Insert(0, earlierFolder.Length > 0
+            ? Loc.F($"Your earlier patch files in {earlierFolder} are not changed. Both would dress the same people, so turn the earlier patch off in your mod manager once you have saved this build.")
+            : Loc.T("Your earlier patch files are not changed. Both would dress the same people, so turn the earlier patch off in your mod manager once you have saved this build."));
+        return notes;
     }
 
     private static WearableRecord Clone(WearableRecord piece, bool include) => new()

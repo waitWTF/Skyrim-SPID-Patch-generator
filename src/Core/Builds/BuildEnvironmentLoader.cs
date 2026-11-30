@@ -35,13 +35,20 @@ public static class BuildEnvironmentLoader
         };
     }
 
-    /// <summary>The demo game (an MO2 instance folder made by <c>sspg demo</c>).</summary>
-    public static BuildEnvironment FromDemo(string demoRoot, string? excludeOutputFolder = null)
+    /// <summary>The scan the earlier patch writer needs to save a migrated build (<see cref="LegacyBuildGenerator"/>).</summary>
+    public static WearableScanResult LegacyScan(VirtualDataView view, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        new WearableScanService().Scan(view, new AppPreferences { DataPath = view.GameDataPath, PluginListPath = view.PluginsTxt }, progress, cancellationToken);
+
+    /// <summary>The virtual Data of the demo game (an MO2 instance folder made by <c>sspg demo</c>).</summary>
+    public static VirtualDataView DemoView(string demoRoot)
     {
         var setup = GameSetupDiscovery.Validate(demoRoot, PlatformProbe.Current, FileSystem.Current)
             ?? throw new InvalidDataException(Loc.T("This folder is not a demo game. Create one with 'sspg demo --out <folder>'."));
-        return FromView(VirtualDataBuilder.Build(setup, new CachedFileSystem()), excludeOutputFolder);
+        return VirtualDataBuilder.Build(setup, new CachedFileSystem());
     }
+
+    /// <summary>The demo game (an MO2 instance folder made by <c>sspg demo</c>).</summary>
+    public static BuildEnvironment FromDemo(string demoRoot, string? excludeOutputFolder = null) => FromView(DemoView(demoRoot), excludeOutputFolder);
 
     /// <summary>A plain Data folder (optionally with a plugins.txt).</summary>
     public static BuildEnvironment FromDataFolder(string dataPath, string pluginsTxt = "", string? excludeOutputFolder = null) =>
