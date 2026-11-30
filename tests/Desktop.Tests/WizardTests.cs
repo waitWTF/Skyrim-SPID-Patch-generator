@@ -363,6 +363,7 @@ public sealed class WizardTests
         var check = Assert.IsType<RuleEditorViewModel>(vm.CurrentPage);
         await Settle(check);
         Assert.Contains("new names", check.PeopleDiffText);
+        Assert.DoesNotContain("plugin", check.PeopleDiffText);
         Assert.Contains("Renamed:", check.FileChangesText);
         await check.SaveAsync(); Pump();
         var after = DistrFiles(Path.Combine(folder, "out")).Single();

@@ -52,8 +52,8 @@
         <!-- Header: build switcher placeholder · setup label · Scan -->
         <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,14">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Content="{l:Tr 'Check my game'}" Command="{Binding ScanCommand}" Padding="17,9" Name="CheckGameButton"
-                    AutomationProperties.Name="{l:Tr 'Check my game: read your mods again'}" ToolTip.Tip="{l:Tr 'Read your mods again and check your builds against them. Nothing in your game or mods is changed.'}" />
+            <Button DockPanel.Dock="Right" Content="{l:Tr 'Re-read my mods'}" Command="{Binding ScanCommand}" Padding="17,9" Name="CheckGameButton"
+                    AutomationProperties.Name="{l:Tr 'Re-read my mods'}" ToolTip.Tip="{l:Tr 'Read your mods again and check your builds against them. Nothing in your game or mods is changed.'}" />
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SpaceS}" VerticalAlignment="Center">
               <TextBlock Text="{l:Tr 'Build:'}" VerticalAlignment="Center" Classes="muted" />
               <ComboBox ItemsSource="{Binding Builds}" SelectedItem="{Binding SelectedBuild}" MinWidth="160"

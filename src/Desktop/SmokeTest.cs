@@ -165,19 +165,24 @@ internal static class SmokeTest
         vm.IsBusy = true; vm.Progress = 45; vm.StatusText = Loc.F($"Reading your mods… {427} of {948}");
         Shot($"{n++:00}-status-busy");
         vm.IsBusy = false; vm.StatusText = Loc.T("Ready.");
-        vm.CheckAndSaveCommand.Execute(null);
+        // A real confirmation dialog: "Delete the build …?" on Builds, then Keep it.
+        vm.Navigate("builds");
+        var asking = vm.BuildsPage.DeleteCommand.ExecuteAsync(null);
         Shot($"{n++:00}-dialog");
         vm.Dialog.Cancel();
+        Wait(asking);
         vm.ShowPage(new GalleryViewModel(vm.Dialog));
         window.Height = 1180;
         Shot($"{n++:00}-shared-pieces");
         window.Height = 820;
-        FontScale.Apply(Application.Current, 1.5);
+        // 150 % through the Settings picker, so the picker shows the value the page is drawn with.
+        var settings = (SettingsViewModel)vm.NavItems.Single(item => item.Key == "settings").Page;
+        settings.SelectedTextSize = settings.TextSizes.Single(t => t.Scale == 1.5);
         vm.Navigate("settings");
         Shot($"{n++:00}-page-settings-150pct");
         vm.Navigate("people");
         Shot($"{n++:00}-page-people-150pct");
-        FontScale.Apply(Application.Current, 1.0);
+        settings.SelectedTextSize = settings.TextSizes.Single(t => t.Scale == 1.0);
         window.Close();
         return count;
     }

@@ -15,11 +15,11 @@
             <TextBlock Classes="page-title" Text="{Binding Helper}" />
           </StackPanel>
         </StackPanel>
-        <!-- 1 Choose who · 2 Choose what they wear · 3 Check and save -->
+        <!-- 1 Choose who · 2 Choose what they wear · 3 Check &amp; save -->
         <WrapPanel>
           <TextBlock Classes="muted" Text="{l:Tr '1 Choose who'}" Margin="0,0,20,4" />
           <TextBlock Classes="muted" Text="{l:Tr '2 Choose what they wear'}" Margin="0,0,20,4" />
-          <TextBlock Classes="muted" Text="{l:Tr '3 Check and save'}" Margin="0,0,20,4" />
+          <TextBlock Classes="muted" Text="{l:Tr '3 Check &amp; save'}" Margin="0,0,20,4" />
         </WrapPanel>
 
         <TextBlock Classes="section-header" Text="{l:Tr 'Where is your game?'}" Margin="0" />

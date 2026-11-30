@@ -1006,7 +1006,7 @@ public sealed partial class RuleEditorViewModel : PageViewModel, IDisposable
         if (plan.RenamedFrom is null) return "";
         var note = " · " + Loc.T("This save gives the build's files new names so they are read in the right order.");
         if (plan.Files.Any(f => f.IsPlugin && f.Content is not null))
-            note += " " + Loc.T("Turn on the renamed plugin in your mod manager afterwards.");
+            note += " " + Loc.T("Afterwards, tick the build's renamed file in your mod manager (in Mod Organizer 2: the list on the right). People already dressed by the old one may lose that outfit.");
         return note;
     }
 
