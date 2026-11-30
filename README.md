@@ -59,7 +59,7 @@ The outfit mods you want to hand out must of course be installed too, including 
 
 ## Demo mode (no game needed)
 
-Choose **Try the demo – no game needed** on the first screen (it is always offered, also when a game was found). The app creates a small, fully made-up game (258 people, three outfit mods, two other mods' SPID files, a few deliberately broken outfits) in its own data folder (`…/WearableDistributor/DemoGame`) and opens it like a Mod Organizer 2 setup. It contains no Bethesda data. Everything works in the demo, including saving a build to a folder, so you can learn the app safely.
+Choose **Try the demo – no game needed** on the first screen (it is always offered, also when a game was found). The app creates a small, fully made-up game (258 characters, of which 257 are people and one is a wolf; three outfit mods, two other mods' SPID files, a few deliberately broken outfits) in its own data folder (`…/WearableDistributor/DemoGame`) and opens it like a Mod Organizer 2 setup. It contains no Bethesda data. Everything works in the demo, including saving a build to a folder, so you can learn the app safely.
 
 From the command line: `sspg demo --out ~/sspg-demo`, then `sspg demo-build --demo ~/sspg-demo --out demo.sspgbuild.json`.
 
