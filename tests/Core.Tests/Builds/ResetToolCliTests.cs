@@ -25,4 +25,18 @@ public sealed class ResetToolCliTests
         Assert.Equal(CliProgram.Ok, CliProgram.Run(["generate", "--demo", DemoBuildFixture.Game.Root, "--build", file, "--out", output, "--dry-run"], stdout, stderr));
         Assert.DoesNotContain("compiled on Windows", stdout.ToString());
     }
+
+    [Fact]
+    public void GenerateOutputHasNoDoubleFullStopsOrRepeatedFindings()
+    {
+        var root = TestEnvironment.NewFolder("cli-text");
+        var file = Path.Combine(root, "b" + BuildStore.ExportExtension);
+        BuildStore.WriteExport(DemoBuildFixture.NewBuild(), file);
+        var stdout = new StringWriter();
+        Assert.Equal(CliProgram.Ok, CliProgram.Run(["generate", "--demo", DemoBuildFixture.Game.Root, "--build", file, "--out", Path.Combine(root, "out"), "--dry-run"], stdout, new StringWriter()));
+        var lines = stdout.ToString().Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        Assert.DoesNotContain(lines, l => l.StartsWith("Changes:", StringComparison.Ordinal) && l.EndsWith("..", StringComparison.Ordinal));
+        var findings = lines.Where(l => l.StartsWith("    - ", StringComparison.Ordinal)).ToList();
+        Assert.Equal(findings.Count, findings.Distinct().Count());
+    }
 }

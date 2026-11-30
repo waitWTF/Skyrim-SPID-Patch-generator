@@ -107,6 +107,11 @@ public sealed class WizardTests
         Assert.Contains("men would be invisible", blocking.Title);
         Assert.False(editor.CanSave);
         Assert.False(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SaveButton").IsEnabled);
+        // The rule has no other outfit, so the split fix doesn't promise one (review P3-8).
+        Assert.Contains(blocking.Actions, a => a.Label == "Give this outfit to women only; men keep their own clothes");
+        Assert.DoesNotContain(blocking.Actions, a => a.Label.Contains("other outfits"));
+        // The plain summary names every group left out, like the Who step (review P3-3).
+        Assert.Contains("essential characters", editor.PlainSummary);
         var fix = blocking.Actions.Single(a => a.Label == "Only women");
         await Run(fix); Pump();
         Assert.Empty(editor.MustFix);

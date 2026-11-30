@@ -294,7 +294,7 @@ public sealed class AssignmentCompilerTests
     public void SummariesUsePlainLanguage()
     {
         var compiled = AssignmentCompiler.Compile(DemoBuildFixture.NewBuild(), Env);
-        Assert.Matches(@"^Farmers and Hunters \(\d+ people, not children or followers\) always wear Ranger Outfit\.", compiled.Assignments[0].Summary);
+        Assert.Matches(@"^Farmers and Hunters \(\d+ people, not children, followers or essential characters\) always wear Ranger Outfit\.", compiled.Assignments[0].Summary);
         Assert.Contains("40 of 100 wear Scrap Plate, 35 of 100 wear Patched Leathers, 25 of 100 keep their own clothes.", compiled.Assignments[1].Summary);
         Assert.DoesNotContain("0x", compiled.Summary);
     }

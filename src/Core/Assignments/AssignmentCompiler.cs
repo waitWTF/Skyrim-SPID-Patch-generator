@@ -354,6 +354,7 @@ public static partial class AssignmentCompiler
         var exclusions = new List<string>();
         if (who.Exclude.Children) exclusions.Add(ui ? Loc.T("children") : "children");
         if (who.Exclude.Followers) exclusions.Add(ui ? Loc.T("followers") : "followers");
+        if (who.Exclude.Essential) exclusions.Add(ui ? Loc.T("essential characters") : "essential characters");
         if (who.Exclude.UniqueNamed) exclusions.Add(ui ? Loc.T("named characters") : "named characters");
         var sex = who.Sex switch { SexChoice.Men => ui ? Loc.T("men only") : "men only", SexChoice.Women => ui ? Loc.T("women only") : "women only", _ => "" };
         var notText = exclusions.Count == 0 ? "" : (ui ? Loc.T("not") : "not") + " " + Join(exclusions, ui ? Loc.T("or") : "or");

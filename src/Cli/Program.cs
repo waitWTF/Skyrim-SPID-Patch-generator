@@ -327,12 +327,13 @@ public static class Program
         foreach (var group in plan.Check.Items.GroupBy(i => i.Group).OrderBy(g => g.Key))
         {
             output.WriteLine($"  {group.Key} ({group.Count()}):");
-            foreach (var item in group)
+            // The same finding for two outfits of one rule reads the same: print it once.
+            foreach (var item in group.DistinctBy(i => (i.AssignmentName, i.Message)))
                 output.WriteLine("    - " + (item.AssignmentName.Length > 0 ? item.AssignmentName + ": " : "") + item.Message +
                     (item.Fixes.Count > 0 ? "  [Fix: " + string.Join(" | ", item.Fixes.Select(f => f.PlainLabel)) + "]" : ""));
         }
         foreach (var note in plan.Notes) output.WriteLine("Note: " + note);
-        output.WriteLine("Changes: " + plan.People.Text + ".");
+        output.WriteLine("Changes: " + plan.People.Text.TrimEnd('.') + ".");
         foreach (var file in plan.Files.Where(f => f.Change != Builds.FileChangeKind.Unchanged))
         {
             output.WriteLine($"  {file.Change}: {file.RelativePath}{(file.HandEdited ? " (changed by hand)" : "")}");
