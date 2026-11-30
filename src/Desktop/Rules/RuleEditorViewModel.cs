@@ -369,7 +369,7 @@ public sealed partial class RuleEditorViewModel : PageViewModel, IDisposable
         if (Rule.Who.Exclude.Essential) narrowing.Add(Loc.T("essential characters"));
         return narrowing.Count == 0
             ? Loc.T("No one matches all of these. Try ticking more groups, or add a named character.")
-            : Loc.F($"No one matches all of these. Try removing {string.Join(" or ", narrowing.Take(2))}, or tick more groups.");
+            : Loc.F($"No one matches all of these. Try removing {string.Join(" " + Loc.T("or") + " ", narrowing.Take(2))}, or tick more groups.");
     }
 
     private string GroupNoun()
@@ -389,7 +389,7 @@ public sealed partial class RuleEditorViewModel : PageViewModel, IDisposable
         if (Rule.Who.Exclude.Children) not.Add(Loc.T("children"));
         if (Rule.Who.Exclude.Followers) not.Add(Loc.T("followers"));
         if (Rule.Who.Exclude.Essential) not.Add(Loc.T("essential characters"));
-        if (not.Count > 0) parts.Add(Loc.F($"but not {string.Join(" or ", not)}"));
+        if (not.Count > 0) parts.Add(Loc.F($"but not {string.Join(" " + Loc.T("or") + " ", not)}"));
         if (HasChoice) parts.Add(Loc.F($"{MatchCount.ToString("N0", Loc.Culture)} people"));
         return string.Join(" · ", parts);
     }
