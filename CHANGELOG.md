@@ -9,8 +9,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 - **Cross-platform desktop app** (Avalonia 12, `src/Desktop`) for Windows, macOS and Linux, keeping the existing dark theme as named tokens (colours, spacing, type ramp, 100/125/150 % text size).
   - First-run onboarding: "Where is your game?" with plain-language cards for every setup found, a demo choice and "Choose a folder myself"; loading, progress and "mods we couldn't read" states.
-  - **People** page: group tree with counts, virtualised list (50k rows), "No outfit rule yet" / "Already dressed by a rule" tabs, a detail panel with what someone wears now, which rules dress them and the most likely result, and one-click confirmation of suggested groups for uncategorised NPCs.
-  - **Outfits** page: outfits per mod, "fits men / women / both" badges in words, "Not given out yet" / "Given out" tabs and safety warnings per outfit.
+  - **People** page: group tree with counts, virtualised list (50k rows), "No rule yet" / "Dressed by a rule" tabs, a detail panel with what someone wears now, which rules dress them and the most likely result, and one-click confirmation of suggested groups for uncategorised NPCs.
+  - **Outfits** page: outfits per mod, "fits men / women / both" badges in words, "Not given out yet" / "Given out" tabs and safety warnings per outfit. Tick several outfits (or "Select all visible") and give only those to people.
+  - **Rule wizard** (Who? → Always gets → Sometimes gets → Check & save), **Rules** and **Builds** pages, the repatch question for hand-edited files, and an expert view.
+  - **Undo a save**: "Undo this save" after saving and "Undo the last save" on Builds put the folder's previous files back from the backup.
+  - Builds page: "Include the 'refresh outfits' tool" per build (`--reset-tool` in the CLI); Check & save says when its scripts still need compiling on Windows.
+  - A build moved from 0.4.x ("My existing patch") can be saved from the new app and the CLI with its earlier file names, or moved into a new build with one click.
   - Shared UI pieces (Card, NoticeCard, EmptyState, LoadingIcon, in-window dialog, ShareBar, ShareSliderList with linked share sliders, CategoryTree) and a headless `--smoke-test` / `--screenshots` mode.
 - **Cross-platform Core library** (`src/Core`, net10.0) holding all domain logic, with per-OS settings and backup folders and a case-insensitive file resolver.
 - **Discovery** of Mod Organizer 2 (portable and global instances, profiles, `CurrentInstance`), Vortex (`vortex.deployment.json`), Steam, GOG and Epic, and Wine prefixes (CrossOver, Whisky, Proton, Lutris, Bottles, NaK) with Windows → host path translation.
@@ -28,7 +32,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Migration** of settings schema 1–7 and 0.4.x outputs into a build called "My existing patch", keeping the legacy file names and backing up `settings.json` first.
 - **Demo game**: a deterministic, fully synthetic MO2-like load order (258 NPCs, three outfit mods with deliberately broken cases, two third-party `_DISTR.ini` files) and an example build (Farmers & Hunters always; bandit archers 40 / 35 / keep 25).
 - **Inventory reset tool** (optional, `papyrus/`): an outfit reset quest, the "Refresh outfits nearby" lesser power and a post-run report, the ESL records that drive them, and a hash manifest that detects a stale `.pex`.
-- **Command line `sspg`**: `version`, `discover`, `scan`, `demo`, `demo-build`, `check`, `simulate`, `generate`.
+- **Command line `sspg`**: `version`, `discover`, `scan`, `demo`, `demo-build`, `check`, `simulate` (from an actors file, or from a scan with `--demo` / `--setup` / `--data` and `--who`), `generate`.
 - **Tests**: xUnit suites `tests/Core.Tests` and `tests/Desktop.Tests` (Avalonia.Headless) that run on macOS, Linux and Windows; the 190 historical integration checks were ported onto Core.
 - **Packaging and docs**: `tools/publish.sh` builds self-contained test builds (macOS `.app`, Windows zip, Linux tarball) with `SHA256SUMS.txt`; a prepared CI workflow; `AGENTS.md`, `TESTING.md` with an in-game checklist, and this changelog.
 
@@ -47,6 +51,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - macOS system links (`/var`, `/tmp`, `/etc`) above an output folder were rejected as unsafe.
 - SPID lines no longer list every NPC by FormID where an exact filter exists, which made files megabytes large and stale after mod changes.
 - The hard-coded `H:\SteamLibrary` path is gone.
+- A build can no longer be saved into the game's Data folder, the game folder, another mod's folder or MO2's overwrite folder; the app explains why and suggests the build's own folder.
+- Check & save could show "The check could not finish" with an empty summary when the People page and a check used the shared game data at the same time.
+- The repatch preview for "Keep their extra lines and add mine" showed their lines as removed.
+- Enter typed in a text box could save files; it no longer does (Ctrl+Enter still saves).
+- Lines in two files that give the same outfit under different names were counted as two outcomes, so "most likely" could be wrong.
+- Temporary plan folders (`sspg-stage-*`) were left behind; they are now removed when the editor closes and swept at start-up.
+- Text was cut off or overlapped at 100 % and 150 % on People and Outfits.
 
 ### Known issues
 - **Not tested in game.** All results come from synthetic fixtures and the demo. See the checklist in [TESTING.md](TESTING.md).
