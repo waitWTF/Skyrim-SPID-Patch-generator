@@ -21,8 +21,9 @@ FIRST STEPS
 
 NEEDED IN THE GAME
   SKSE64, Address Library for SKSE Plugins, SPID 7.2+ (7.3 recommended).
-  The optional reset tool also needs powerofthree's Papyrus Extender and
-  compiled scripts (made on Windows; nightly builds may not include them).
+  The optional reset tool (Builds page: "Include the refresh outfits tool")
+  also needs powerofthree's Papyrus Extender and compiled scripts (made on
+  Windows; nightly builds may not include them).
 
 COMMAND LINE
   sspg (sspg.exe on Windows) is included: sspg help

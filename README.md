@@ -18,7 +18,7 @@ It works with Skyrim Special Edition / Anniversary Edition and the mod **Spell P
    ![People page with the Farmers group](docs/images/desktop/people.png)
 4. **Pick what they wear.** Choose an outfit to *always* wear, or let them *sometimes* wear one of several outfits (for example 40 of 100 get Scrap Plate, 35 get Patched Leathers, 25 keep their own clothes). The **Outfits** page shows which outfits fit men, women or both.
    ![Outfits page](docs/images/desktop/outfits.png)
-   *Screenshot placeholder: the "New rule" wizard (Who? → Always gets → Sometimes gets → Check & save) is still being built.*
+   ![The rule wizard: Who? → Always gets → Sometimes gets → Check & save](docs/images/desktop/wizard-sometimes.png)
 5. **Check & save.** The safety check warns you before anything could make people naked or invisible, and offers a one-click fix. Then the app writes the mod folder (for example `SPID Outfits - My Build`). Turn it on in your mod manager and start the game.
    ![A safety warning with a fix](docs/images/desktop/outfit-detail-warning.png)
 
@@ -59,7 +59,7 @@ The outfit mods you want to hand out must of course be installed too, including 
 
 ## Demo mode (no game needed)
 
-Choose **Try the demo – no game needed** on the first screen (it is always offered, also when a game was found). The app creates a small, fully made-up game (about 300 people, three outfit mods, two other mods' SPID files, a few deliberately broken outfits) in its own data folder (`…/WearableDistributor/DemoGame`) and opens it like a Mod Organizer 2 setup. It contains no Bethesda data. Everything works in the demo, including saving a build to a folder, so you can learn the app safely.
+Choose **Try the demo – no game needed** on the first screen (it is always offered, also when a game was found). The app creates a small, fully made-up game (258 people, three outfit mods, two other mods' SPID files, a few deliberately broken outfits) in its own data folder (`…/WearableDistributor/DemoGame`) and opens it like a Mod Organizer 2 setup. It contains no Bethesda data. Everything works in the demo, including saving a build to a folder, so you can learn the app safely.
 
 From the command line: `sspg demo --out ~/sspg-demo`, then `sspg demo-build --demo ~/sspg-demo --out demo.sspgbuild.json`.
 
@@ -69,13 +69,15 @@ A **build** is one set of rules for one playthrough, and it becomes one mod fold
 
 ```
 SPID Outfits - My Build/
-  SSPG_10_MyBuild_DISTR.ini        the SPID rules, with a plain comment above each line
-  SSPG_10_MyBuild.esp              only when needed (pick lists, reset tool); flagged as a light plugin (ESL)
-  SSPG_10_MyBuild.manifest.json    what was written, so the app can update it safely
+  !SSPG_10_MyBuild_DISTR.ini       the SPID rules, with a plain comment above each line
+  !SSPG_10_MyBuild.esp             only when needed (pick lists, reset tool); flagged as a light plugin (ESL)
+  !SSPG_10_MyBuild.manifest.json   what was written, so the app can update it safely
 ```
 
+- The `!` at the start is there because **My rules win over other mods’ outfit rules** is on (the default for new builds): SPID reads the files in name order and uses the first rule that fits, and `!` sorts first. Turn the switch off on the Builds page and the names start with `SSPG_` instead (the next save renames the files).
+
 - You can have several builds (switch, duplicate, rename, export and import as `.sspgbuild.json`) and link a build to an MO2 profile.
-- The number (`10`) is the priority: when two builds dress the same people, the lower number wins.
+- The number (`10`) only orders your own builds: when two of your builds dress the same people, the lower number wins. Choose the winner on the Builds page (*When two builds dress the same people*).
 - Saving again with the same rules produces byte-identical files. A **backup** is always made before anything is overwritten.
 - If you edited the file by hand, the app notices and asks: keep yours, replace it, or keep your extra lines and add the app's.
 - Existing 0.4.x patches (`WearableDistributor.esp` / `WearableDistributor_DISTR.ini`) are imported as a build called "My existing patch" and keep their file names. Your old settings are backed up first.
@@ -109,7 +111,7 @@ People you have already met keep the clothes they had. The optional reset tool (
 
 **Outfits don't change on people I have already met.** Skyrim keeps what an NPC already wears. Wait a few in-game days away from them, or use the [inventory reset tool](#inventory-reset-tool). For a single NPC: open the console, click the NPC and type `resetinventory`. New games and people you haven't met yet are dressed straight away.
 
-**Another mod wins.** SPID uses the first rule that fits, reading files in name order. The People page shows which rule dresses someone ("Most likely result"). Give your build a lower priority number, or turn off the other mod's rule for those people.
+**Another mod wins.** SPID uses the first rule that fits, reading files in name order. The People page shows which rule dresses someone ("Most likely result"). Make sure **My rules win over other mods’ outfit rules** is on for your build (Builds page; it is on for new builds), or choose **Use my rule** where Check & save shows the overlap.
 
 **macOS says the app is damaged or can't be opened.** That's Gatekeeper, because the build is not notarised. See [Install → macOS](#macos-apple-silicon).
 
@@ -198,7 +200,6 @@ dotnet run --project tools/UiPreview/WearableDistributor.UiPreview.csproj -c Rel
 
 - **Nightly test build.** Everything is covered by automated tests on synthetic data and walked through in the demo, but **nothing has been tested in a running Skyrim yet**. The in-game checklist is in [TESTING.md](TESTING.md#3-in-game-checklist-windows-or-proton).
 - Windows and Linux builds are cross-built on a Mac and have not been started on those systems yet.
-- Some pages of the new app (the rule wizard, Rules and Builds) are still being finished.
 
 ## Licence
 

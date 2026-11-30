@@ -99,7 +99,7 @@ Real-install audits are skipped unless `SSPG_REAL_DATA` points at a Skyrim SE `D
 
 ## 6. The demo game
 
-The demo is a deterministic, fully synthetic MO2-like setup (`src/Core/Demo/DemoGameGenerator.cs`): masters that mimic vanilla by EditorID only, about 300 NPCs across the taxonomy, three outfit mods with deliberately broken cases (a women-only outfit, missing race models, …) and two third-party `_DISTR.ini` files. It contains no game data and is safe to commit fixtures from.
+The demo is a deterministic, fully synthetic MO2-like setup (`src/Core/Demo/DemoGameGenerator.cs`): masters that mimic vanilla by EditorID only, 258 NPCs across the taxonomy, three outfit mods with deliberately broken cases (a women-only outfit, missing race models, …) and two third-party `_DISTR.ini` files. It contains no game data and is safe to commit fixtures from.
 
 - **In the app:** choose "Try the demo – no game needed" on the first screen. It is generated into `<app data>/WearableDistributor/DemoGame`.
 - **From the CLI:**

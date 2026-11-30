@@ -40,7 +40,7 @@ sspg demo-build --demo /tmp/sspg-demo --out /tmp/demo.sspgbuild.json
 sspg generate --demo /tmp/sspg-demo --build /tmp/demo.sspgbuild.json --out /tmp/demo-out
 sspg check --distr /tmp/demo-out
 ```
-Expected: `generate` prints the rules in plain words ("Bandit Archers (8 people …): 40 of 100 wear Scrap Plate, 35 of 100 wear Patched Leathers, 25 of 100 keep their own clothes") and writes `SSPG_10_DemoBuild_DISTR.ini` with lines ending in `40!` and `58.3333!`. Running `generate` a second time reports no changes.
+Expected: `generate` prints the rules in plain words ("Bandit Archers (8 people …): 40 of 100 wear Scrap Plate, 35 of 100 wear Patched Leathers, 25 of 100 keep their own clothes") and writes `!SSPG_10_DemoBuild_DISTR.ini` with lines ending in `40!` and `58.3333!`. Running `generate` a second time reports no changes.
 
 ---
 
@@ -59,12 +59,12 @@ Pretend you have never modded. Don't read the docs first. Note every word you do
 | 2.7 | Create a rule: Farmers + Hunters **always** get *Ranger Outfit*. | "This affects 24 people" (or close), with names. No jargon (FormID, keyword, faction, `_DISTR.ini`). |
 | 2.8 | Create a rule: **Bandits → Archers**, **sometimes**: Scrap Plate 40, Patched Leathers 35, keep 25. Drag one slider. | The other shares move so the total stays 100; the bar shows "Out of 100 bandit archers…". |
 | 2.9 | **Check & save**. | A plain summary of both rules; a safety check with counts per level; a fix button for the race warning. Saving is blocked only by "Must fix". |
-| 2.10 | Save to a new empty folder. | The folder contains `SSPG_10_<Build>_DISTR.ini` and a manifest. Save again with no change: "nothing changed". |
+| 2.10 | Save to a new empty folder. | The folder contains `!SSPG_10_<Build>_DISTR.ini` and a manifest (the `!` comes from **My rules win over other mods’ outfit rules**, on by default). Save again with no change: "nothing changed". |
 | 2.11 | Open the INI in a text editor, add a line at the end, save the rule again in the app. | The app says the file was changed outside the app and offers keep / merge / replace. A backup exists. |
-| 2.12 | **Settings** → text size 150 %, then language **Deutsch**. | Everything stays readable, nothing overlaps or is cut off; the language changes without a restart. |
+| 2.12 | **Settings** → text size 150 %, then language **Deutsch**. | Everything stays readable, nothing overlaps or is cut off; Settings says the language is used the next time the app starts; after a restart everything is in German. |
 | 2.13 | Use the keyboard only: Tab, arrows in the group tree, Enter, Esc. | Every control is reachable; Enter runs the page's main button; Esc goes back. |
 
-Steps 2.7–2.11 need the rule wizard and the Rules/Builds pages. If they are not in your build yet, run the CLI end-to-end from §1 instead and note "wizard missing".
+Steps 2.7–2.11 use the rule wizard and the Rules/Builds pages. The CLI end-to-end from §1 is a quick cross-check.
 
 ---
 
@@ -84,15 +84,15 @@ Build "Test Build", saved to `<MO2>/mods/SPID Outfits - Test Build` (Vortex: a f
 - [ ] Rule 1 **"Farmers & Hunters – everyday"**: Townsfolk → Farmers and Hunters, **always** wear outfit A (from your outfit mod).
 - [ ] Rule 2 **"Bandit archers"**: Bandits → Archers, **sometimes**: outfit B **40**, outfit C **35**, keep normal clothes **25**, "each person keeps their pick" (stable).
 - [ ] Check & save. Write down the people counts and every warning.
-- [ ] Open `SSPG_10_TestBuild_DISTR.ini`: rule 2 has two lines ending in `40!` and `58.3333!`, there is a comment above each line, no inline comments, no huge NPC lists.
+- [ ] Open `!SSPG_10_TestBuild_DISTR.ini`: rule 2 has two lines ending in `40!` and `58.3333!`, there is a comment above each line, no inline comments, no huge NPC lists.
 
-*No wizard in your build yet?* Use the CLI: `sspg demo-build` writes an example file; copy it, change `Name`/`Slug`, and replace each outfit's `Plugin` and `LocalId` (decimal, without the load-order byte) with outfits from your mod. Then `sspg generate --setup best --build test.sspgbuild.json --out "<MO2>/mods/SPID Outfits - Test Build"` (add `--dry-run` first). `sspg discover` lists the setup numbers.
+*Prefer the command line?* `sspg demo-build` writes an example file; copy it, change `Name`/`Slug`, and replace each outfit's `Plugin` and `LocalId` (decimal, without the load-order byte) with outfits from your mod. Then `sspg generate --setup best --build test.sspgbuild.json --out "<MO2>/mods/SPID Outfits - Test Build"` (add `--dry-run` first). `sspg discover` lists the setup numbers.
 
 - [ ] Enable the new mod (MO2: left pane; refresh first) and, if there is one, its `.esp` (right pane). Start the game **through MO2 / with SKSE**.
 
 ### 3.3 SPID log
 Open `Documents/My Games/Skyrim Special Edition/SKSE/po3_SpellPerkItemDistributor.log` (Proton: inside `compatdata/489830/pfx/drive_c/users/steamuser/Documents/…`).
-- [ ] Our `SSPG_10_TestBuild_DISTR.ini` is listed.
+- [ ] Our `!SSPG_10_TestBuild_DISTR.ini` is listed (first, because of the `!`).
 - [ ] No errors or "invalid" / "not found" lines for our entries.
 - [ ] The outfit entries show a non-zero number of NPCs (rule 1 roughly the app's count; rule 2 roughly 40 % and 35 % × 65 % of the archers).
 - [ ] Paste the lines for our file into the report.
@@ -107,7 +107,7 @@ Use a **new character** or NPCs you haven't met (already loaded NPCs keep their 
 
 ### 3.5 Female-only warning case
 - [ ] In the app, give a women-only outfit to a group with men and women (e.g. Farmers). The safety check shows **Must fix**: men would be invisible, and saving is blocked.
-- [ ] Click **Leave men out of this rule** (or the offered fix) and save. The INI line now has the women-only trait (`F`).
+- [ ] Click **Only women** (the offered fix) and save. The INI line now has the women-only trait (`F`).
 - [ ] In game: female farmers wear the outfit, **male farmers are unchanged and visible**.
 - [ ] Optional: give a men-only outfit to women. The app shows it as "Good to know" only; in game the women wear the male model (clipping is OK, invisibility is a bug).
 

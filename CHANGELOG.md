@@ -26,7 +26,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
   - Repatch with a people-first diff, hand-edit detection (keep / overwrite / merge) and a backup before every write. Repatching identical inputs gives byte-identical files.
   - Builds can be exported and imported as `.sspgbuild.json`.
 - **Migration** of settings schema 1–7 and 0.4.x outputs into a build called "My existing patch", keeping the legacy file names and backing up `settings.json` first.
-- **Demo game**: a deterministic, fully synthetic MO2-like load order (about 300 NPCs, three outfit mods with deliberately broken cases, two third-party `_DISTR.ini` files) and an example build (Farmers & Hunters always; bandit archers 40 / 35 / keep 25).
+- **Demo game**: a deterministic, fully synthetic MO2-like load order (258 NPCs, three outfit mods with deliberately broken cases, two third-party `_DISTR.ini` files) and an example build (Farmers & Hunters always; bandit archers 40 / 35 / keep 25).
 - **Inventory reset tool** (optional, `papyrus/`): an outfit reset quest, the "Refresh outfits nearby" lesser power and a post-run report, the ESL records that drive them, and a hash manifest that detects a stale `.pex`.
 - **Command line `sspg`**: `version`, `discover`, `scan`, `demo`, `demo-build`, `check`, `simulate`, `generate`.
 - **Tests**: xUnit suites `tests/Core.Tests` and `tests/Desktop.Tests` (Avalonia.Headless) that run on macOS, Linux and Windows; the 190 historical integration checks were ported onto Core.
@@ -51,7 +51,6 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Known issues
 - **Not tested in game.** All results come from synthetic fixtures and the demo. See the checklist in [TESTING.md](TESTING.md).
 - Windows and Linux builds are cross-built on macOS and have not been launched on those systems.
-- The rule wizard and the Rules and Builds pages of the desktop app are still being finished.
 - The reset tool's `.pex` scripts must be compiled on Windows with the Creation Kit; nightly builds may ship only the `.psc` sources.
 - Whether the engine re-rolls an outfit's leveled list on NPC reset ("may change over time" pools) is unverified.
 - The macOS app is ad-hoc signed and not notarised, so Gatekeeper blocks the first start.
