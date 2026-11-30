@@ -6,6 +6,12 @@ that dresses those people in Skyrim SE/AE. Your game and other mods are never ch
 START THE APP
   Windows: unzip the whole folder, start SkyrimSPIDPatchGenerator.Desktop.exe.
            SmartScreen: "More info" -> "Run anyway". No .NET install needed.
+  Mod manager (MO2, Vortex, Nexus "Mod Manager Download"): install the
+           ...-ModManager.zip like any mod. The app lands in
+           Tools/SkyrimSPIDPatchGenerator/ inside that mod. Add
+           SkyrimSPIDPatchGenerator.Desktop.exe as a tool/executable
+           (MO2: the gear menu "Modify Executables"; Vortex: Dashboard ->
+           Tools -> "Add Tool") and start it from there.
   macOS:   unzip, move the .app to Applications, open it. If macOS blocks it:
            System Settings -> Privacy & Security -> "Open Anyway", or run
            xattr -dr com.apple.quarantine /Applications/SkyrimSPIDPatchGenerator*.app
@@ -34,5 +40,7 @@ MORE
   CHANGELOG.md
   Source: https://github.com/waitWTF/Skyrim-SPID-Patch-generator
 
-This build is for local testing only and must not be redistributed while the
-licence question (MIT app, GPL-3.0 libraries) is open.
+LICENCE
+  The app's source code is MIT. This download also contains Mutagen and
+  GameFinder (GPL-3.0), so the download as a whole is distributed under the
+  GPL-3.0. Full source: https://github.com/waitWTF/Skyrim-SPID-Patch-generator

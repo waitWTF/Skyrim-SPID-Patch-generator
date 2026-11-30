@@ -28,6 +28,13 @@ That's it. When you change your mod list later, the app notices and offers **Che
 
 ## Install
 
+**Downloads:** the newest nightly is on the [GitHub nightly release](https://github.com/waitWTF/Skyrim-SPID-Patch-generator/releases/tag/nightly) and on Nexus Mods. Nightly builds are tested with the demo and the automated tests, not yet in the game.
+
+### With a mod manager (MO2, Vortex, Nexus "Mod Manager Download")
+1. Install `SkyrimSPIDPatchGenerator-<version>-ModManager.zip` like any other mod (MO2: **Install a new mod from an archive**; Vortex: drop it on the Mods page or **Install From File**; or click **Mod Manager Download** on Nexus). It contains only the app and no game files, so enabling it changes nothing in the game.
+2. The app is in `Tools/SkyrimSPIDPatchGenerator/` inside that mod. Add `SkyrimSPIDPatchGenerator.Desktop.exe` as a tool: in MO2 open the gear menu **Modify Executables** and add it; in Vortex open **Dashboard → Tools → Add Tool**.
+3. Start it from your mod manager. The app also finds your MO2 or Vortex setup when started on its own.
+
 ### Windows
 1. Download `SkyrimSPIDPatchGenerator-<version>-win-x64.zip` and unzip the **whole folder** somewhere outside your game folder (for example `Documents\SSPG`).
 2. Start `SkyrimSPIDPatchGenerator.Desktop.exe`. No .NET install is needed; everything is included.
@@ -76,7 +83,7 @@ SPID Outfits - My Build/
 
 - The `!` at the start is there because **My rules win over other mods’ outfit rules** is on (the default for new builds): SPID reads the files in name order and uses the first rule that fits, and `!` sorts first. Turn the switch off on the Builds page and the names start with `SSPG_` instead (the next save renames the files).
 
-- You can have several builds (switch, duplicate, rename, export and import as `.sspgbuild.json`) and link a build to an MO2 profile.
+- You can have several builds (switch, duplicate, rename, export and import as `.sspgbuild.json`) and link a build to a mod manager profile (profiles are read from Mod Organizer 2).
 - The number (`10`) only orders your own builds: when two of your builds dress the same people, the lower number wins. Choose the winner on the Builds page (*When two builds dress the same people*).
 - Saving again with the same rules produces byte-identical files. A **backup** is always made before anything is overwritten.
 - If you edited the file by hand, the app notices and asks: keep yours, replace it, or keep your extra lines and add the app's.
@@ -204,6 +211,6 @@ dotnet run --project tools/UiPreview/WearableDistributor.UiPreview.csproj -c Rel
 
 ## Licence
 
-The app's own code is under the [MIT licence](LICENSE). It uses **Mutagen** and **GameFinder**, which are **GPL-3.0**. Whether binary builds can be published under MIT is an **open question for the project owner** (one option is relicensing the app as GPL-3.0). Until that is decided, test builds are for local testing only and are not published. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [docs/DEPENDENCY_REVIEW.json](docs/DEPENDENCY_REVIEW.json).
+The app's own source code is under the [MIT licence](LICENSE). The downloadable app also contains **Mutagen** and **GameFinder**, which are **GPL-3.0**, so the downloads as a whole are distributed under the terms of the GPL-3.0; the complete source is in this repository. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [docs/DEPENDENCY_REVIEW.json](docs/DEPENDENCY_REVIEW.json).
 
 Thanks to the authors of Mutagen, SPID, powerofthree's plugins, SkyPatcher, BodySlide and all mod authors. This app bundles none of their mods or any Bethesda data and is not affiliated with them.
