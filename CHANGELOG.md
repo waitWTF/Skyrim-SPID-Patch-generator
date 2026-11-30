@@ -6,7 +6,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Nightly 0.5.0-nightly.20261130 (2026-11-30)
 
-First public nightly of the new cross-platform app. Download it from the [nightly release on GitHub](https://github.com/waitWTF/Skyrim-SPID-Patch-generator/releases/tag/nightly) or from the Nexus Mods page (second main file). The 0.4.12 Windows app stays available as the first main file.
+First public nightly of the new cross-platform app. Download it from the [nightly release on GitHub](https://github.com/waitWTF/Skyrim-SPID-Patch-generator/releases/tag/nightly) or from the Nexus Mods page (second main file). The 0.4.11 Windows app stays available as the first main file on Nexus.
 
 - **All five languages are complete in the new app.** About 1,200 texts of the new app (pages, the rule wizard, safety warnings, group names and the "why is this person in this group" reasons) were shown in English even when German, French, Spanish or Simplified Chinese was chosen. They are now translated, and a test fails if a page text or group name is missing from any language. The translations were made with AI help and community corrections are welcome ([docs/TRANSLATING.md](docs/TRANSLATING.md)).
 - **"Mod manager profile"** replaces "Mod Organizer 2 profile" on the Builds page, in every language and in the docs. Profiles are still read from Mod Organizer 2, as before.
@@ -15,7 +15,7 @@ First public nightly of the new cross-platform app. Download it from the [nightl
 - The app is self-contained (no .NET install needed) and not packed into one compressed file, which avoids a common antivirus false alarm. The `.exe` now carries file details (company, description, copyright).
 - Licence: the source code stays MIT. The downloads include Mutagen and GameFinder, which are GPL-3.0, so the downloadable app as a whole is distributed under GPL-3.0 terms, with full source on GitHub (see README → Licence).
 
-**Not in the new app yet** (use the 0.4.12 Windows app for these): the armour-piece outfit builder, trader/merchant stock, SkyPatcher output, NPC group presets, the outfit library tools, per-folder overrides, the history and error-report pages, and patch management for patches made outside a build.
+**Not in the new app yet** (use the 0.4.x Windows app for these): the armour-piece outfit builder, trader/merchant stock, SkyPatcher output, NPC group presets, the outfit library tools, per-folder overrides, the history and error-report pages, and patch management for patches made outside a build.
 
 "Novice-first, cross-platform." The plan is in [docs/PLAN.md](docs/PLAN.md), the research behind it in [docs/research/](docs/research/README.md). Nothing in this release has been tested in a running game yet (see Known issues).
 
@@ -78,7 +78,7 @@ First public nightly of the new cross-platform app. Download it from the [nightl
 - The reset tool's `.pex` scripts must be compiled on Windows with the Creation Kit; nightly builds may ship only the `.psc` sources.
 - Whether the engine re-rolls an outfit's leveled list on NPC reset ("may change over time" pools) is unverified.
 - The macOS app is ad-hoc signed and not notarised, so Gatekeeper blocks the first start.
-- **Not tested in game yet** (see above), and the features listed under "Not in the new app yet" still need the 0.4.12 Windows app.
+- **Not tested in game yet** (see above), and the features listed under "Not in the new app yet" still need the 0.4.x Windows app.
 
 ## [0.4.x] – 2026-10 (Windows-only WPF previews)
 

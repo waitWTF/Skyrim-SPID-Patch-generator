@@ -1,4 +1,4 @@
-**Latest nightly — test build of the new cross-platform app. Not tested in the game yet.** Try it on a copy of your setup or with the built-in demo ("Try the demo – no game needed"). The stable Windows app is still [0.4.11 preview](https://github.com/waitWTF/Skyrim-SPID-Patch-generator/releases/tag/v0.4.11-preview) / 0.4.12 on Nexus.
+**Latest nightly — test build of the new cross-platform app. Not tested in the game yet.** Try it on a copy of your setup or with the built-in demo ("Try the demo – no game needed"). The older Windows-only app is still available as [0.4.11 preview](https://github.com/waitWTF/Skyrim-SPID-Patch-generator/releases/tag/v0.4.11-preview) (also the first main file on Nexus).
 
 ### Which file?
 | File | For |
